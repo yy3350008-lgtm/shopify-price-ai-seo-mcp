@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.yy3350008-lgtm/shopify-price-ai-seo-mcp",
+  "title": "Shopify Price Monitor & AI SEO / GEO Auditor",
+  "description": "Monitor Shopify prices, discounts & stock, and audit AI SEO/GEO (llms.txt, AI bots & Schema.org).",
+  "websiteUrl": "https://apify.com/ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor",
+  "repository": {
+    "url": "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/download/v0.2.0/shopify-price-ai-seo-mcp.mcpb",
+      "fileSha256": "5d8a04ea83846ca5b9f007a1c3ffbea1ed942cd18531394e94669fd16bcb699c",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "APIFY_TOKEN",
+          "description": "Apify API token (free $5/mo starter tier covers ~1,500+ runs/month, no credit card needed)",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

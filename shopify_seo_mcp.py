@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shopify Price/Stock Monitor & AI SEO / GEO Schema Auditor — CLI + MCP Server."""
+"""Shopify Price/Stock Monitor & AI SEO / GEO Schema Auditor — Zero-Dependency CLI, GitHub Action & MCP Server."""
 from __future__ import annotations
 
 import argparse
@@ -12,10 +12,12 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+__version__ = "0.2.0"
+
 SHOPIFY_ACTOR = "ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor"
 AI_SEO_ACTOR = "ponderable_zeitgeist~ai-seo-geo-schema-auditor"
-SHOPIFY_STORE_URL = "https://apify.com/ponderable_ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor"
-AI_SEO_STORE_URL = "https://apify.com/ponderable_ponderable_zeitgeist/ai-seo-geo-schema-auditor"
+SHOPIFY_STORE_URL = "https://apify.com/ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor"
+AI_SEO_STORE_URL = "https://apify.com/ponderable_zeitgeist/ai-seo-geo-schema-auditor"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -27,10 +29,11 @@ def _load_demo(filename: str) -> list[dict[str, Any]]:
 def call_apify_actor(actor_slug: str, payload: dict[str, Any], token: str | None = None, timeout: int = 120) -> list[dict[str, Any]]:
     api_token = (token or os.environ.get("APIFY_TOKEN", "")).strip()
     if not api_token:
+        store_link = SHOPIFY_STORE_URL if "shopify" in actor_slug else AI_SEO_STORE_URL
         raise RuntimeError(
-            "APIFY_TOKEN is not set. Run with --demo for an instant offline sample, "
-            "or grab a free Apify API token ($5/mo free credits, no card needed) at "
-            "https://console.apify.com/settings/integrations"
+            f"APIFY_TOKEN is not set. Pass demo=true (or --demo) for an instant offline preview, "
+            f"try it free in your browser at {store_link}, or copy a free Apify API token "
+            f"($5/mo free credits = ~1,500+ runs/mo, no credit card) at https://console.apify.com/settings/integrations"
         )
     qs = urllib.parse.urlencode({"token": api_token, "clean": "true", "format": "json"})
     url = f"https://api.apify.com/v2/acts/{actor_slug}/run-sync-get-dataset-items?{qs}"
@@ -39,7 +42,7 @@ def call_apify_actor(actor_slug: str, payload: dict[str, Any], token: str | None
         url,
         data=body,
         method="POST",
-        headers={"Content-Type": "application/json", "User-Agent": "shopify-price-ai-seo-mcp/0.1.0"},
+        headers={"Content-Type": "application/json", "User-Agent": f"shopify-price-ai-seo-mcp/{__version__}"},
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -70,6 +73,49 @@ def monitor_shopify_store(
     return call_apify_actor(SHOPIFY_ACTOR, payload, token=token)
 
 
+def compare_shopify_competitors(
+    store_urls: list[str] | None = None,
+    max_products_per_store: int = 10,
+    target_currency: str = "USD",
+    demo: bool = False,
+    token: str | None = None,
+) -> dict[str, Any]:
+    urls = [u.strip() for u in (store_urls or ["https://tentree.com"]) if u and u.strip()][:5]
+    if demo:
+        items = _load_demo("tentree_shopify_sample.json")
+    else:
+        payload = {
+            "storeUrls": urls,
+            "maxProductsPerStore": max(1, min(int(max_products_per_store), 100)),
+            "targetCurrency": target_currency.upper(),
+            "includeAllVariants": False,
+        }
+        items = call_apify_actor(SHOPIFY_ACTOR, payload, token=token, timeout=180)
+
+    by_store: dict[str, list[dict[str, Any]]] = {}
+    for it in items:
+        dom = str(it.get("storeDomain") or it.get("storeUrl") or "unknown")
+        by_store.setdefault(dom, []).append(it)
+
+    summaries = []
+    for dom, prods in by_store.items():
+        prices = [float(p["price"]) for p in prods if isinstance(p.get("price"), (int, float))]
+        discounts = [float(p.get("discountPct") or 0) for p in prods]
+        in_stock_cnt = sum(1 for p in prods if p.get("inStock"))
+        alerts = sorted({flag for p in prods for flag in (p.get("alertFlags") or [])})
+        summaries.append({
+            "storeDomain": dom,
+            "productsSampled": len(prods),
+            "avgPrice": round(sum(prices) / len(prices), 2) if prices else None,
+            "minPrice": min(prices) if prices else None,
+            "maxPrice": max(prices) if prices else None,
+            "maxDiscountPct": round(max(discounts), 1) if discounts else 0.0,
+            "inStockRatePct": round(100.0 * in_stock_cnt / len(prods), 1) if prods else 0.0,
+            "alertFlags": alerts,
+        })
+    return {"storesCompared": len(summaries), "currency": target_currency.upper(), "storeSummaries": summaries, "items": items}
+
+
 def audit_ai_seo_geo(
     url: str = "https://apify.com",
     check_llms_txt: bool = True,
@@ -88,13 +134,48 @@ def audit_ai_seo_geo(
     return call_apify_actor(AI_SEO_ACTOR, payload, token=token)
 
 
+def render_shopify_markdown(items: list[dict[str, Any]]) -> str:
+    lines = [
+        "### Shopify Price & Stock Telemetry",
+        "",
+        "| Store | Product | Price | Discount | Stock | SKU | Alerts |",
+        "|---|---|---:|---:|---|---|---|",
+    ]
+    for it in items[:25]:
+        price = f"{it.get('price', '-')} {it.get('currency', '')}".strip()
+        disc = f"-{it.get('discountPct', 0)}%" if it.get("discountPct") else "0%"
+        stock = "In Stock" if it.get("inStock") else "Sold Out"
+        alerts = ", ".join(it.get("alertFlags") or []) or "-"
+        title = str(it.get("title") or "-")[:48].replace("|", "/")
+        lines.append(f"| {it.get('storeDomain', '-')} | {title} | {price} | {disc} | {stock} | `{it.get('sku') or '-'}` | {alerts} |")
+    return "\n".join(lines)
+
+
+def render_seo_markdown(items: list[dict[str, Any]]) -> str:
+    lines = [
+        "### AI SEO, GEO & Schema.org Readiness Report",
+        "",
+        "| Domain | Grade | Overall | GEO Score | SEO Score | `llms.txt` | JSON-LD Schemas |",
+        "|---|---:|---:|---:|---:|---|---|",
+    ]
+    for it in items:
+        llms = "Yes" if it.get("hasLlmsTxt") else "Missing"
+        schemas = ", ".join(it.get("schemaTypes") or []) or str(it.get("schemaCount", 0))
+        lines.append(
+            f"| {it.get('domain') or it.get('url', '-')} | **{it.get('grade', '-')}** | "
+            f"{it.get('overallScore', '-')}/100 | {it.get('geoScore', '-')}/100 | "
+            f"{it.get('seoScore', '-')}/100 | {llms} | {schemas} |"
+        )
+    return "\n".join(lines)
+
+
 MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "monitor_shopify_store",
         "description": (
-            "Extract real-time Shopify product prices, compare-at discounts, stock availability, "
-            "SKUs/barcodes, and discount alert flags via Apify Actor "
-            "ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor."
+            "Extract real-time Shopify product prices, compare-at markdowns, discount percentages, "
+            "variant stock availability, SKUs/barcodes, and DISCOUNT_15PCT_PLUS / LOW_STOCK alerts "
+            "via Apify Actor ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor."
         ),
         "inputSchema": {
             "type": "object",
@@ -126,6 +207,27 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "required": ["url"],
         },
     },
+    {
+        "name": "compare_shopify_competitors",
+        "description": (
+            "Compare 1 to 5 Shopify competitor storefronts side-by-side (min/avg/max price, max flash-sale discount %, "
+            "in-stock rate %, and price-drop alert flags) in a single normalized currency."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "store_urls": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "List of 1-5 Shopify competitor URLs (e.g. ['https://tentree.com', 'https://allbirds.com'])",
+                },
+                "max_products_per_store": {"type": "integer", "default": 10, "minimum": 1, "maximum": 100},
+                "target_currency": {"type": "string", "default": "USD"},
+                "demo": {"type": "boolean", "default": False, "description": "Return bundled verified sample without APIFY_TOKEN"},
+            },
+            "required": ["store_urls"],
+        },
+    },
 ]
 
 
@@ -143,7 +245,7 @@ def handle_mcp_request(msg: dict[str, Any]) -> dict[str, Any] | None:
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "shopify-price-ai-seo-mcp", "version": "0.1.0"},
+                "serverInfo": {"name": "shopify-price-ai-seo-mcp", "version": __version__},
             },
         }
     if method == "ping":
@@ -155,7 +257,7 @@ def handle_mcp_request(msg: dict[str, Any]) -> dict[str, Any] | None:
         args = params.get("arguments") or {}
         try:
             if name == "monitor_shopify_store":
-                items = monitor_shopify_store(
+                payload: Any = monitor_shopify_store(
                     store_url=args.get("store_url", "https://tentree.com"),
                     max_products=int(args.get("max_products", 10)),
                     target_currency=str(args.get("target_currency", "USD")),
@@ -163,10 +265,17 @@ def handle_mcp_request(msg: dict[str, Any]) -> dict[str, Any] | None:
                     demo=bool(args.get("demo", False)),
                 )
             elif name == "audit_ai_seo_geo":
-                items = audit_ai_seo_geo(
+                payload = audit_ai_seo_geo(
                     url=args.get("url", "https://apify.com"),
                     check_llms_txt=bool(args.get("check_llms_txt", True)),
                     check_ai_bots=bool(args.get("check_ai_bots", True)),
+                    demo=bool(args.get("demo", False)),
+                )
+            elif name == "compare_shopify_competitors":
+                payload = compare_shopify_competitors(
+                    store_urls=list(args.get("store_urls") or ["https://tentree.com"]),
+                    max_products_per_store=int(args.get("max_products_per_store", 10)),
+                    target_currency=str(args.get("target_currency", "USD")),
                     demo=bool(args.get("demo", False)),
                 )
             else:
@@ -179,7 +288,7 @@ def handle_mcp_request(msg: dict[str, Any]) -> dict[str, Any] | None:
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "result": {
-                    "content": [{"type": "text", "text": json.dumps(items, indent=2, ensure_ascii=False)}],
+                    "content": [{"type": "text", "text": json.dumps(payload, indent=2, ensure_ascii=False)}],
                     "isError": False,
                 },
             }
@@ -216,10 +325,17 @@ def run_mcp_stdio() -> int:
     return 0
 
 
+def _write_step_summary(md: str) -> None:
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as fh:
+            fh.write(md + "\n\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="shopify-seo-mcp",
-        description="CLI & MCP Server for Shopify Competitor Price Monitoring and AI SEO / GEO Auditing.",
+        description="Zero-dependency CLI, GitHub Action & MCP Server for Shopify Price Monitoring and AI SEO / GEO Auditing.",
     )
     sub = p.add_subparsers(dest="cmd")
 
@@ -228,10 +344,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp_shop.add_argument("--max-products", type=int, default=5, help="Max products to fetch (1-250)")
     sp_shop.add_argument("--currency", default="USD", help="Normalized currency code (e.g. USD, EUR)")
     sp_shop.add_argument("--variants", action="store_true", help="Include every individual variant row")
+    sp_shop.add_argument("--format", choices=("json", "markdown"), default="json", help="Output format")
+    sp_shop.add_argument("--step-summary", action="store_true", help="Append Markdown report to GITHUB_STEP_SUMMARY")
     sp_shop.add_argument("--demo", action="store_true", help="Run instant offline demo with real sample dataset")
 
     sp_seo = sub.add_parser("seo", help="Audit a URL for AI SEO, GEO score, llms.txt, AI bots & Schema.org")
     sp_seo.add_argument("url", nargs="?", default="https://apify.com", help="Webpage URL to audit")
+    sp_seo.add_argument("--fail-under-geo-score", type=int, default=0, help="Exit non-zero if geoScore is below threshold (CI gate)")
+    sp_seo.add_argument("--format", choices=("json", "markdown"), default="json", help="Output format")
+    sp_seo.add_argument("--step-summary", action="store_true", help="Append Markdown report to GITHUB_STEP_SUMMARY")
     sp_seo.add_argument("--demo", action="store_true", help="Run instant offline demo with real sample dataset")
 
     sub.add_parser("mcp", help="Start stdio Model Context Protocol (MCP) JSON-RPC 2.0 server")
@@ -250,7 +371,10 @@ def main(argv: list[str] | None = None) -> int:
             include_variants=args.variants,
             demo=args.demo,
         )
-        print(json.dumps(items, indent=2, ensure_ascii=False))
+        md = render_shopify_markdown(items)
+        if args.step_summary:
+            _write_step_summary(md)
+        print(md if args.format == "markdown" else json.dumps(items, indent=2, ensure_ascii=False))
         if args.demo:
             print(
                 f"[Demo Mode] Live cloud Actor: {SHOPIFY_STORE_URL} — Set APIFY_TOKEN (free $5/mo tier = ~1,500+ runs) and omit --demo to monitor any live Shopify store.",
@@ -259,12 +383,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "seo":
         items = audit_ai_seo_geo(url=args.url, demo=args.demo)
-        print(json.dumps(items, indent=2, ensure_ascii=False))
+        md = render_seo_markdown(items)
+        if args.step_summary:
+            _write_step_summary(md)
+        print(md if args.format == "markdown" else json.dumps(items, indent=2, ensure_ascii=False))
         if args.demo:
             print(
                 f"[Demo Mode] Live cloud Actor: {AI_SEO_STORE_URL} — Set APIFY_TOKEN (free $5/mo tier = ~1,500+ runs) and omit --demo to audit any live website.",
                 file=sys.stderr,
             )
+        if args.fail_under_geo_score > 0 and items:
+            geo = int(items[0].get("geoScore") or items[0].get("overallScore") or 0)
+            if geo < args.fail_under_geo_score:
+                print(f"[CI Gate Failed] geoScore {geo} < required {args.fail_under_geo_score}", file=sys.stderr)
+                return 2
         return 0
     build_parser().print_help()
     return 0
