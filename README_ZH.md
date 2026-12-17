@@ -1,4 +1,6 @@
 # Shopify 竞品价格/库存监控与 AI 搜索（GEO / `llms.txt` / Schema.org）审计 — 零克隆 MCP Server & GitHub Action
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-yy3350008-lgtm-shopify-price-ai-seo-mcp-0b7fc707/badge.svg)](https://www.tensorblock.co/mcp/servers/github-yy3350008-lgtm-shopify-price-ai-seo-mcp-0b7fc707)
+
 
 [English README](README.md) | [Glama 在线目录](https://glama.ai/mcp/servers/yy3350008-lgtm/shopify-price-ai-seo-mcp)
 
