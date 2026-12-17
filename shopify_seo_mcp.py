@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 SHOPIFY_ACTOR = "ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor"
 AI_SEO_ACTOR = "ponderable_zeitgeist~ai-seo-geo-schema-auditor"

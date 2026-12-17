@@ -8,12 +8,12 @@
     "url": "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp",
     "source": "github"
   },
-  "version": "0.3.0",
+  "version": "0.3.1",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/download/v0.3.0/shopify-price-ai-seo-mcp.mcpb",
-      "fileSha256": "cf90f49fe97db9668a9a0d8b58cef16a5e30511ec805f493d5960a4c3ae76a82",
+      "identifier": "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/download/v0.3.1/shopify-price-ai-seo-mcp.mcpb",
+      "fileSha256": "acecb92cc6f6c440655ec9f1f9ef6ab0e9bf2a50eac8cbe636363ecd83ef1aa1",
       "transport": {
         "type": "stdio"
       },
