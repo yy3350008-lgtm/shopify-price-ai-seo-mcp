@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -12,7 +13,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 SHOPIFY_ACTOR = "ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor"
 AI_SEO_ACTOR = "ponderable_zeitgeist~ai-seo-geo-schema-auditor"
@@ -20,10 +21,94 @@ SHOPIFY_STORE_URL = "https://apify.com/ponderable_zeitgeist/ecommerce-shopify-pr
 AI_SEO_STORE_URL = "https://apify.com/ponderable_zeitgeist/ai-seo-geo-schema-auditor"
 ROOT = Path(__file__).resolve().parent
 
+_EMBEDDED_DEMO_FIXTURES: dict[str, list[dict[str, Any]]] = {
+    "tentree_shopify_sample.json": [
+        {
+            "snapshotId": "f06a46beee69e168",
+            "scrapedAt": "2026-12-16T23:47:06Z",
+            "platform": "shopify",
+            "storeDomain": "tentree.com",
+            "brand": "tentree",
+            "productId": "8143577153722",
+            "productTitle": "Nimbus Insulated Rain Jacket",
+            "productType": "Womens",
+            "variantId": "44905231319226",
+            "variantTitle": "Summary (5/5 variants in stock)",
+            "sku": "TCW5970-0164-XS",
+            "barcode": "661814772226",
+            "currency": "USD",
+            "price": 222.4,
+            "compareAtPrice": 278,
+            "discountPct": 20,
+            "normalizedCurrency": "USD",
+            "priceNormalized": 222.4,
+            "compareAtNormalized": 278,
+            "inStock": True,
+            "totalVariants": 5,
+            "availableVariants": 5,
+            "inventoryQuantity": None,
+            "alertFlags": ["DISCOUNT_15PCT_PLUS"],
+            "tags": ["best-sellers", "in-stock", "jackets-coats", "outerwear"],
+            "imageUrl": "https://cdn.shopify.com/s/files/1/2341/3995/files/A004905-R1-16-17_2.jpg?v=1795652779",
+            "productUrl": "https://tentree.com/products/nimbus-insulated-rain-jacket-meteorite-black",
+        }
+    ],
+    "apify_ai_seo_geo_sample.json": [
+        {
+            "url": "https://apify.com",
+            "requestedUrl": "https://apify.com",
+            "domain": "apify.com",
+            "statusCode": 200,
+            "redirectCount": 0,
+            "responseTimeMs": 172,
+            "grade": "A+",
+            "overallScore": 97,
+            "geoScore": 94,
+            "seoScore": 100,
+            "criticalIssuesCount": 0,
+            "warningIssuesCount": 0,
+            "opportunityCount": 1,
+            "hasLlmsTxt": True,
+            "hasLlmsFullTxt": False,
+            "hasRobotsTxt": True,
+            "hasSitemapXml": True,
+            "allowedAiBotsCount": 10,
+            "blockedAiBots": [],
+            "aiCrawlerAccess": {
+                "GPTBot": "allowed_wildcard",
+                "OAI-SearchBot": "allowed_wildcard",
+                "ChatGPT-User": "allowed_wildcard",
+                "ClaudeBot": "allowed_wildcard",
+                "PerplexityBot": "allowed_wildcard",
+                "Google-Extended": "allowed_wildcard",
+                "Applebot-Extended": "allowed_wildcard",
+                "CCBot": "allowed_wildcard",
+                "Amazonbot": "allowed_wildcard",
+                "Bytespider": "allowed_wildcard",
+            },
+            "schemaTypes": ["Organization", "SoftwareApplication", "WebSite"],
+            "schemaErrors": [],
+            "issues": [
+                {
+                    "severity": "opportunity",
+                    "category": "GEO",
+                    "code": "NO_QA_HEADINGS_OR_FAQ",
+                    "message": "No question-style H2/H3 headings or FAQPage schema detected.",
+                    "fix": "Add an FAQ section with natural-language question headings matching conversational AI prompts.",
+                }
+            ],
+        }
+    ],
+}
+
 
 def _load_demo(filename: str) -> list[dict[str, Any]]:
     path = ROOT / "examples" / filename
-    return json.loads(path.read_text(encoding="utf-8"))
+    if path.is_file():
+        return json.loads(path.read_text(encoding="utf-8"))
+    if filename in _EMBEDDED_DEMO_FIXTURES:
+        return copy.deepcopy(_EMBEDDED_DEMO_FIXTURES[filename])
+    raise FileNotFoundError(f"Demo fixture not found: {filename}")
 
 
 def call_apify_actor(actor_slug: str, payload: dict[str, Any], token: str | None = None, timeout: int = 120) -> list[dict[str, Any]]:
@@ -146,8 +231,27 @@ def render_shopify_markdown(items: list[dict[str, Any]]) -> str:
         disc = f"-{it.get('discountPct', 0)}%" if it.get("discountPct") else "0%"
         stock = "In Stock" if it.get("inStock") else "Sold Out"
         alerts = ", ".join(it.get("alertFlags") or []) or "-"
-        title = str(it.get("title") or "-")[:48].replace("|", "/")
+        title = str(it.get("productTitle") or it.get("title") or "-")[:48].replace("|", "/")
         lines.append(f"| {it.get('storeDomain', '-')} | {title} | {price} | {disc} | {stock} | `{it.get('sku') or '-'}` | {alerts} |")
+    return "\n".join(lines)
+
+
+def render_compare_markdown(report: dict[str, Any]) -> str:
+    ccy = report.get("currency", "USD")
+    lines = [
+        f"### Multi-Store Shopify Competitor Benchmark ({ccy})",
+        "",
+        "| Store | Sampled | Avg Price | Min–Max | Max Discount | In-Stock Rate | Alerts |",
+        "|---|---:|---:|---|---:|---:|---|",
+    ]
+    for s in report.get("storeSummaries") or []:
+        avg_p = f"{s.get('avgPrice')} {ccy}" if s.get("avgPrice") is not None else "-"
+        rng = f"{s.get('minPrice')}–{s.get('maxPrice')} {ccy}" if s.get("minPrice") is not None else "-"
+        alerts = ", ".join(s.get("alertFlags") or []) or "-"
+        lines.append(
+            f"| {s.get('storeDomain', '-')} | {s.get('productsSampled', 0)} | {avg_p} | {rng} | "
+            f"-{s.get('maxDiscountPct', 0)}% | {s.get('inStockRatePct', 0)}% | {alerts} |"
+        )
     return "\n".join(lines)
 
 
@@ -334,9 +438,10 @@ def _write_step_summary(md: str) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="shopify-seo-mcp",
+        prog="shopify-price-ai-seo-mcp",
         description="Zero-dependency CLI, GitHub Action & MCP Server for Shopify Price Monitoring and AI SEO / GEO Auditing.",
     )
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd")
 
     sp_shop = sub.add_parser("shopify", help="Monitor a Shopify store for prices, discounts, and stock")
@@ -347,6 +452,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp_shop.add_argument("--format", choices=("json", "markdown"), default="json", help="Output format")
     sp_shop.add_argument("--step-summary", action="store_true", help="Append Markdown report to GITHUB_STEP_SUMMARY")
     sp_shop.add_argument("--demo", action="store_true", help="Run instant offline demo with real sample dataset")
+
+    sp_cmp = sub.add_parser("compare", help="Compare 1-5 Shopify competitor stores side-by-side")
+    sp_cmp.add_argument("urls", nargs="*", default=["https://tentree.com"], help="1-5 Shopify store URLs")
+    sp_cmp.add_argument("--max-products", type=int, default=10, help="Max products per store (1-100)")
+    sp_cmp.add_argument("--currency", default="USD", help="Normalized currency code")
+    sp_cmp.add_argument("--format", choices=("json", "markdown"), default="json", help="Output format")
+    sp_cmp.add_argument("--step-summary", action="store_true", help="Append Markdown report to GITHUB_STEP_SUMMARY")
+    sp_cmp.add_argument("--demo", action="store_true", help="Run instant offline demo with real sample dataset")
 
     sp_seo = sub.add_parser("seo", help="Audit a URL for AI SEO, GEO score, llms.txt, AI bots & Schema.org")
     sp_seo.add_argument("url", nargs="?", default="https://apify.com", help="Webpage URL to audit")
@@ -378,6 +491,23 @@ def main(argv: list[str] | None = None) -> int:
         if args.demo:
             print(
                 f"[Demo Mode] Live cloud Actor: {SHOPIFY_STORE_URL} — Set APIFY_TOKEN (free $5/mo tier = ~1,500+ runs) and omit --demo to monitor any live Shopify store.",
+                file=sys.stderr,
+            )
+        return 0
+    if args.cmd == "compare":
+        report = compare_shopify_competitors(
+            store_urls=args.urls,
+            max_products_per_store=args.max_products,
+            target_currency=args.currency,
+            demo=args.demo,
+        )
+        md = render_compare_markdown(report)
+        if args.step_summary:
+            _write_step_summary(md)
+        print(md if args.format == "markdown" else json.dumps(report, indent=2, ensure_ascii=False))
+        if args.demo:
+            print(
+                f"[Demo Mode] Live cloud Actor: {SHOPIFY_STORE_URL} — Set APIFY_TOKEN (free $5/mo tier = ~1,500+ runs) and omit --demo to compare live Shopify competitors.",
                 file=sys.stderr,
             )
         return 0

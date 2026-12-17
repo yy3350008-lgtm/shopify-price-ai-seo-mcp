@@ -1,0 +1,38 @@
+{
+  "name": "shopify-price-ai-seo-mcp",
+  "version": "0.2.1",
+  "description": "Zero-dependency CLI, GitHub Action & MCP Server for Shopify Competitor Price/Stock Monitoring and AI SEO / GEO (llms.txt, GPTBot/ClaudeBot, Schema.org) Auditing.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Zayne Yang",
+  "homepage": "https://apify.com/ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp.git"
+  },
+  "bin": {
+    "shopify-price-ai-seo-mcp": "./bin/cli.mjs",
+    "shopify-seo-mcp": "./bin/cli.mjs"
+  },
+  "files": [
+    "bin/cli.mjs",
+    "shopify_seo_mcp.py",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "shopify",
+    "price-monitoring",
+    "ai-seo",
+    "geo",
+    "llms-txt",
+    "schema-org",
+    "apify"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
