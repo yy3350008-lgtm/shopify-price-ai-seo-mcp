@@ -12,10 +12,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-SHOPIFY_ACTOR = "zeitgeist~ecommerce-shopify-price-stock-monitor"
-AI_SEO_ACTOR = "zeitgeist~ai-seo-geo-schema-auditor"
-SHOPIFY_STORE_URL = "https://apify.com/zeitgeist/ecommerce-shopify-price-stock-monitor"
-AI_SEO_STORE_URL = "https://apify.com/zeitgeist/ai-seo-geo-schema-auditor"
+SHOPIFY_ACTOR = "ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor"
+AI_SEO_ACTOR = "ponderable_zeitgeist~ai-seo-geo-schema-auditor"
+SHOPIFY_STORE_URL = "https://apify.com/ponderable_ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor"
+AI_SEO_STORE_URL = "https://apify.com/ponderable_ponderable_zeitgeist/ai-seo-geo-schema-auditor"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -94,7 +94,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "description": (
             "Extract real-time Shopify product prices, compare-at discounts, stock availability, "
             "SKUs/barcodes, and discount alert flags via Apify Actor "
-            "zeitgeist/ecommerce-shopify-price-stock-monitor."
+            "ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor."
         ),
         "inputSchema": {
             "type": "object",
@@ -113,7 +113,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "description": (
             "Audit any URL for AI Search / Generative Engine Optimization (GEO), llms.txt presence, "
             "GPTBot/ClaudeBot/PerplexityBot robots.txt permissions, Schema.org JSON-LD validity, "
-            "and technical SEO scores (0-100) via Apify Actor zeitgeist/ai-seo-geo-schema-auditor."
+            "and technical SEO scores (0-100) via Apify Actor ponderable_zeitgeist/ai-seo-geo-schema-auditor."
         ),
         "inputSchema": {
             "type": "object",

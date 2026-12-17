@@ -5,8 +5,8 @@
 
 A **zero-dependency** Python CLI and stdio **Model Context Protocol (MCP)** server connecting AI coding agents (**Claude Desktop, Cursor, Windsurf, Cline, VS Code Copilot**) and CI pipelines to two cloud-hosted data engines:
 
-1. **[E-Commerce & Shopify Competitor Price/Stock Monitor](https://apify.com/zeitgeist/ecommerce-shopify-price-stock-monitor)** (`zeitgeist/ecommerce-shopify-price-stock-monitor`) — Tracks live Shopify prices, compare-at markdowns, variant stock counts, SKUs/barcodes, and `DISCOUNT_15PCT_PLUS` / `LOW_STOCK` alert flags.
-2. **[AI SEO, GEO & Schema.org Technical Website Auditor](https://apify.com/zeitgeist/ai-seo-geo-schema-auditor)** (`zeitgeist/ai-seo-geo-schema-auditor`) — Audits any website for **Generative Engine Optimization (GEO)** (`0–100`), `llms.txt` / `llms-full.txt` presence, `GPTBot` / `ClaudeBot` / `PerplexityBot` / `OAI-SearchBot` crawler permissions, Schema.org JSON-LD validity, and actionable fixes.
+1. **[E-Commerce & Shopify Competitor Price/Stock Monitor](https://apify.com/ponderable_ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor)** (`ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor`) — Tracks live Shopify prices, compare-at markdowns, variant stock counts, SKUs/barcodes, and `DISCOUNT_15PCT_PLUS` / `LOW_STOCK` alert flags.
+2. **[AI SEO, GEO & Schema.org Technical Website Auditor](https://apify.com/ponderable_ponderable_zeitgeist/ai-seo-geo-schema-auditor)** (`ponderable_zeitgeist/ai-seo-geo-schema-auditor`) — Audits any website for **Generative Engine Optimization (GEO)** (`0–100`), `llms.txt` / `llms-full.txt` presence, `GPTBot` / `ClaudeBot` / `PerplexityBot` / `OAI-SearchBot` crawler permissions, Schema.org JSON-LD validity, and actionable fixes.
 
 > **Free Tier Friendly:** Apify's free starter plan includes **$5/month in platform credits** (no credit card required), which covers **~1,500+ live Shopify or AI SEO audits per month** (~$0.0001 per run).
 
@@ -25,7 +25,7 @@ python shopify_seo_mcp.py seo --demo
 
 ## Run Live Against Any Store or Domain
 
-1. Copy your free API token from [Apify Console -> Integrations](https://console.apify.com/settings/integrations) (or try directly in your browser on the [Shopify Price Monitor Actor page](https://apify.com/zeitgeist/ecommerce-shopify-price-stock-monitor) and [AI SEO & GEO Auditor Actor page](https://apify.com/zeitgeist/ai-seo-geo-schema-auditor)).
+1. Copy your free API token from [Apify Console -> Integrations](https://console.apify.com/settings/integrations) (or try directly in your browser on the [Shopify Price Monitor Actor page](https://apify.com/ponderable_ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor) and [AI SEO & GEO Auditor Actor page](https://apify.com/ponderable_ponderable_zeitgeist/ai-seo-geo-schema-auditor)).
 2. Run from terminal:
 
 ```bash
