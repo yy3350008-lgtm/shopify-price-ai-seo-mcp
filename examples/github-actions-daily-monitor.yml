@@ -1,0 +1,49 @@
+name: Daily Competitor Price & AI SEO Monitor (Template)
+
+# Fork this repo, add APIFY_TOKEN to Repository Secrets, and trigger manually or uncomment schedule:
+on:
+  workflow_dispatch:
+    inputs:
+      shopify_store:
+        description: "Competitor Shopify store URL"
+        required: true
+        default: "https://tentree.com"
+      audit_domain:
+        description: "Your website URL for AI SEO / GEO audit"
+        required: true
+        default: "https://apify.com"
+  # schedule:
+  #   - cron: "0 8 * * *"
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Shopify Competitor Price & Stock Check
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          if [ -z "$APIFY_TOKEN" ]; then
+            python shopify_seo_mcp.py shopify --demo > shopify_snapshot.json
+          else
+            python shopify_seo_mcp.py shopify "${{ inputs.shopify_store }}" --max-products 25 > shopify_snapshot.json
+          fi
+      - name: Run AI SEO & GEO Crawler Audit
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          if [ -z "$APIFY_TOKEN" ]; then
+            python shopify_seo_mcp.py seo --demo > ai_seo_report.json
+          else
+            python shopify_seo_mcp.py seo "${{ inputs.audit_domain }}" > ai_seo_report.json
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-reports
+          path: |
+            shopify_snapshot.json
+            ai_seo_report.json

@@ -1,0 +1,16 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    required:
+      - apifyToken
+    properties:
+      apifyToken:
+        type: string
+        description: Your Apify API token (free $5/month starter tier supports ~1,500+ runs/month)
+  commandFunction: |-
+    (config) => ({
+      command: "python",
+      args: ["shopify_seo_mcp.py", "mcp"],
+      env: { APIFY_TOKEN: config.apifyToken }
+    })

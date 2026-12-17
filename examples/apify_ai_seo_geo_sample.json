@@ -1,0 +1,107 @@
+[
+  {
+    "url": "https://apify.com",
+    "requestedUrl": "https://apify.com",
+    "domain": "apify.com",
+    "statusCode": 200,
+    "redirectCount": 0,
+    "responseTimeMs": 172,
+    "grade": "A+",
+    "overallScore": 97,
+    "geoScore": 94,
+    "seoScore": 100,
+    "criticalIssuesCount": 0,
+    "warningIssuesCount": 0,
+    "opportunityCount": 1,
+    "hasLlmsTxt": true,
+    "hasLlmsFullTxt": false,
+    "hasRobotsTxt": true,
+    "hasSitemapXml": true,
+    "allowedAiBotsCount": 10,
+    "blockedAiBots": [],
+    "aiCrawlerAccess": {
+      "GPTBot": "allowed_wildcard",
+      "OAI-SearchBot": "allowed_wildcard",
+      "ChatGPT-User": "allowed_wildcard",
+      "ClaudeBot": "allowed_wildcard",
+      "PerplexityBot": "allowed_wildcard",
+      "Google-Extended": "allowed_wildcard",
+      "Applebot-Extended": "allowed_wildcard",
+      "CCBot": "allowed_wildcard",
+      "Amazonbot": "allowed_wildcard",
+      "Bytespider": "allowed_wildcard"
+    },
+    "schemaTypes": [
+      "Organization",
+      "SoftwareApplication",
+      "WebSite"
+    ],
+    "schemaErrors": [],
+    "seoMetrics": {
+      "title": "Apify: Marketplace of ready-to-run tools for AI",
+      "titleLength": 47,
+      "metaDescription": "Thousands of tools to automate your business. Get real-time web data, track competitors, generate leads, and integrate your apps and AI agents.",
+      "metaDescriptionLength": 143,
+      "canonicalUrl": "https://apify.com",
+      "htmlLang": "en",
+      "hreflangCount": 0,
+      "hasViewport": true,
+      "isNoindex": false,
+      "isNoai": false,
+      "h1Count": 1,
+      "h1Texts": [
+        "Apify is the largest marketplace of trusted tools for AI. Get real-time web data, track competitors, generate leads, monitor social media, and integrate your apps and agents."
+      ],
+      "h2Count": 11,
+      "h3Count": 35,
+      "questionHeadingsCount": 0,
+      "wordCount": 2046,
+      "listsCount": 27,
+      "tablesCount": 0,
+      "imagesTotal": 78,
+      "imageAltCoveragePct": 89.7,
+      "internalLinksCount": 48,
+      "externalLinksCount": 49,
+      "brokenInternalLinks": [],
+      "openGraphPresent": [
+        "og:description",
+        "og:image",
+        "og:image:alt",
+        "og:image:height",
+        "og:image:type",
+        "og:image:width",
+        "og:locale",
+        "og:site_name",
+        "og:title",
+        "og:type",
+        "og:url"
+      ],
+      "twitterCardPresent": [
+        "twitter:card",
+        "twitter:creator",
+        "twitter:description",
+        "twitter:image",
+        "twitter:image:alt",
+        "twitter:image:height",
+        "twitter:image:type",
+        "twitter:image:width",
+        "twitter:title"
+      ],
+      "securityHeaders": {
+        "https": true,
+        "hsts": true,
+        "csp": true,
+        "xContentTypeOptions": true
+      }
+    },
+    "issues": [
+      {
+        "severity": "opportunity",
+        "category": "GEO",
+        "code": "NO_QA_HEADINGS_OR_FAQ",
+        "message": "No question-style H2/H3 headings or FAQPage schema detected.",
+        "fix": "Add an FAQ section with natural-language question headings matching conversational AI prompts."
+      }
+    ]
+  }
+]

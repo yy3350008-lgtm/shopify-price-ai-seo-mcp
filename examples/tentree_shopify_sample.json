@@ -1,0 +1,49 @@
+[
+  {
+    "snapshotId": "f06a46beee69e168",
+    "scrapedAt": "2026-12-16T23:47:06Z",
+    "platform": "shopify",
+    "storeDomain": "tentree.com",
+    "brand": "tentree",
+    "productId": "8143577153722",
+    "productTitle": "Nimbus Insulated Rain Jacket",
+    "productType": "Womens",
+    "variantId": "44905231319226",
+    "variantTitle": "Summary (5/5 variants in stock)",
+    "sku": "TCW5970-0164-XS",
+    "barcode": "661814772226",
+    "currency": "USD",
+    "price": 222.4,
+    "compareAtPrice": 278,
+    "discountPct": 20,
+    "normalizedCurrency": "USD",
+    "priceNormalized": 222.4,
+    "compareAtNormalized": 278,
+    "inStock": true,
+    "totalVariants": 5,
+    "availableVariants": 5,
+    "inventoryQuantity": null,
+    "alertFlags": [
+      "DISCOUNT_15PCT_PLUS"
+    ],
+    "tags": [
+      "best-sellers",
+      "BFCM26-generic",
+      "direct-mail",
+      "dirty-deals",
+      "final-sale",
+      "gh-womens-nimbus-insulated-rain-jacket-agave-green",
+      "gift-guide-25-all",
+      "gift-guide-25-her",
+      "gifts-best-sellers-26",
+      "in-stock",
+      "jackets-coats",
+      "low-in-stock",
+      "oke-w-nimbus-insulated-rain-jacket",
+      "outerwear",
+      "points_20"
+    ],
+    "imageUrl": "https://cdn.shopify.com/s/files/1/2341/3995/files/A004905-R1-16-17_2.jpg?v=1795652779",
+    "productUrl": "https://tentree.com/products/nimbus-insulated-rain-jacket-meteorite-black"
+  }
+]
