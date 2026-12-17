@@ -4,22 +4,40 @@ from __future__ import annotations
 
 import argparse
 import copy
+import datetime as _dt
+import hashlib as _hashlib
+import html as _html
 import json
 import os
+from pathlib import Path
+import re as _re
 import sys
+import time as _time
+from typing import Any
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
-from typing import Any
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 SHOPIFY_ACTOR = "ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor"
 AI_SEO_ACTOR = "ponderable_zeitgeist~ai-seo-geo-schema-auditor"
 SHOPIFY_STORE_URL = "https://apify.com/ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor"
 AI_SEO_STORE_URL = "https://apify.com/ponderable_zeitgeist/ai-seo-geo-schema-auditor"
 ROOT = Path(__file__).resolve().parent
+
+AI_BOTS: tuple[str, ...] = (
+    "GPTBot",
+    "OAI-SearchBot",
+    "ChatGPT-User",
+    "ClaudeBot",
+    "PerplexityBot",
+    "Google-Extended",
+    "Applebot-Extended",
+    "CCBot",
+    "Amazonbot",
+    "Bytespider",
+)
 
 _EMBEDDED_DEMO_FIXTURES: dict[str, list[dict[str, Any]]] = {
     "tentree_shopify_sample.json": [
@@ -102,6 +120,670 @@ _EMBEDDED_DEMO_FIXTURES: dict[str, list[dict[str, Any]]] = {
 }
 
 
+def _normalize_http_url(raw_url: str) -> str:
+    u = (raw_url or "").strip()
+    if not u:
+        return "https://tentree.com"
+    if not u.startswith(("http://", "https://")):
+        u = "https://" + u
+    return u
+
+
+def _default_headers(accept: str = "text/html,application/json,*/*") -> dict[str, str]:
+    return {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": accept,
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+
+
+class _RedirectCounter(urllib.request.HTTPRedirectHandler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.count = 0
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        self.count += 1
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _fetch_url(url: str, accept: str = "text/html,application/json,*/*", timeout: int = 20, max_bytes: int = 800_000) -> dict[str, Any]:
+    redir = _RedirectCounter()
+    opener = urllib.request.build_opener(redir)
+    req = urllib.request.Request(url, headers=_default_headers(accept=accept))
+    t0 = _time.perf_counter()
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            raw = resp.read(max_bytes) if max_bytes > 0 else resp.read()
+            elapsed_ms = int(round((_time.perf_counter() - t0) * 1000))
+            ctype = str(resp.headers.get("Content-Type") or "")
+            return {
+                "ok": True,
+                "status": int(getattr(resp, "status", 200) or 200),
+                "final_url": str(resp.geturl() or url),
+                "redirects": redir.count,
+                "elapsed_ms": elapsed_ms,
+                "content_type": ctype,
+                "text": raw.decode("utf-8", errors="replace"),
+            }
+    except urllib.error.HTTPError as exc:
+        elapsed_ms = int(round((_time.perf_counter() - t0) * 1000))
+        body = ""
+        try:
+            body = exc.read(40_000).decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        return {
+            "ok": False,
+            "status": int(exc.code),
+            "final_url": str(exc.geturl() or url),
+            "redirects": redir.count,
+            "elapsed_ms": elapsed_ms,
+            "content_type": str(exc.headers.get("Content-Type") if exc.headers else ""),
+            "text": body,
+        }
+    except Exception as exc:
+        elapsed_ms = int(round((_time.perf_counter() - t0) * 1000))
+        return {
+            "ok": False,
+            "status": 0,
+            "final_url": url,
+            "redirects": redir.count,
+            "elapsed_ms": elapsed_ms,
+            "content_type": "",
+            "text": "",
+            "error": str(exc),
+        }
+
+
+def _to_float(val: Any) -> float | None:
+    if val is None or val == "":
+        return None
+    try:
+        f = float(val)
+        return round(f, 2) if f > 0 else (0.0 if f == 0 else None)
+    except Exception:
+        return None
+
+
+def parse_shopify_products_payload(
+    products: list[dict[str, Any]],
+    base_url: str,
+    store_domain: str,
+    currency: str = "USD",
+    include_variants: bool = False,
+    max_products: int = 10,
+) -> list[dict[str, Any]]:
+    now_iso = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out: list[dict[str, Any]] = []
+    for prod in products[:max(1, max_products)]:
+        if not isinstance(prod, dict):
+            continue
+        pid = str(prod.get("id") or "")
+        ptitle = str(prod.get("title") or "").strip()
+        handle = str(prod.get("handle") or "").strip()
+        vendor = str(prod.get("vendor") or store_domain).strip()
+        ptype = str(prod.get("product_type") or "").strip()
+        raw_tags = prod.get("tags") or []
+        if isinstance(raw_tags, str):
+            tags = [t.strip() for t in raw_tags.split(",") if t.strip()]
+        elif isinstance(raw_tags, list):
+            tags = [str(t).strip() for t in raw_tags if str(t).strip()]
+        else:
+            tags = []
+        images = prod.get("images") or []
+        img_url = ""
+        if isinstance(images, list) and images and isinstance(images[0], dict):
+            img_url = str(images[0].get("src") or "")
+        elif isinstance(prod.get("image"), dict):
+            img_url = str(prod["image"].get("src") or "")
+        prod_url = f"{base_url.rstrip('/')}/products/{handle}" if handle else base_url
+
+        variants = [v for v in (prod.get("variants") or []) if isinstance(v, dict)]
+        if not variants:
+            continue
+        total_v = len(variants)
+        avail_v = sum(1 for v in variants if bool(v.get("available", True)))
+
+        if include_variants:
+            target_variants = variants
+        else:
+            in_stock_vars = [v for v in variants if bool(v.get("available", True))]
+            pool = in_stock_vars if in_stock_vars else variants
+            pool_sorted = sorted(pool, key=lambda x: (_to_float(x.get("price")) is None, _to_float(x.get("price")) or 0.0))
+            target_variants = [pool_sorted[0]]
+
+        for v in target_variants:
+            vid = str(v.get("id") or "")
+            price = _to_float(v.get("price"))
+            cmp_price = _to_float(v.get("compare_at_price"))
+            disc_pct = 0.0
+            if price is not None and cmp_price is not None and cmp_price > price and cmp_price > 0:
+                disc_pct = round(((cmp_price - price) / cmp_price) * 100.0, 1)
+            in_stock = bool(v.get("available", True)) if include_variants else (avail_v > 0)
+            vtitle = (
+                str(v.get("title") or "Default Title")
+                if include_variants
+                else f"Summary ({avail_v}/{total_v} variants in stock)"
+            )
+            alerts: list[str] = []
+            if disc_pct >= 30.0:
+                alerts.append("DISCOUNT_30PCT_PLUS")
+            elif disc_pct >= 15.0:
+                alerts.append("DISCOUNT_15PCT_PLUS")
+            if not in_stock:
+                alerts.append("OUT_OF_STOCK")
+            elif 0 < avail_v <= 1 and total_v >= 3:
+                alerts.append("LOW_STOCK")
+
+            inv_qty = v.get("inventory_quantity") if isinstance(v.get("inventory_quantity"), int) else None
+            snap_id = _hashlib.sha1(f"{store_domain}:{pid}:{vid}".encode("utf-8")).hexdigest()[:16]
+            out.append({
+                "snapshotId": snap_id,
+                "scrapedAt": now_iso,
+                "platform": "shopify",
+                "storeDomain": store_domain,
+                "brand": vendor,
+                "productId": pid,
+                "productTitle": ptitle,
+                "productType": ptype,
+                "variantId": vid,
+                "variantTitle": vtitle,
+                "sku": str(v.get("sku") or "").strip(),
+                "barcode": str(v.get("barcode") or "").strip(),
+                "currency": currency,
+                "price": price,
+                "compareAtPrice": cmp_price,
+                "discountPct": disc_pct,
+                "normalizedCurrency": currency,
+                "priceNormalized": price,
+                "compareAtNormalized": cmp_price,
+                "inStock": in_stock,
+                "totalVariants": total_v,
+                "availableVariants": avail_v,
+                "inventoryQuantity": inv_qty,
+                "alertFlags": alerts,
+                "tags": tags[:15],
+                "imageUrl": img_url,
+                "productUrl": prod_url,
+            })
+    return out
+
+
+def _direct_shopify_monitor(
+    store_url: str,
+    max_products: int = 10,
+    target_currency: str = "USD",
+    include_variants: bool = False,
+) -> list[dict[str, Any]]:
+    norm = _normalize_http_url(store_url)
+    parsed = urllib.parse.urlparse(norm)
+    base = f"{parsed.scheme}://{parsed.netloc}"
+    limit = max(1, min(int(max_products), 250))
+    path = parsed.path or ""
+
+    if "/products/" in path:
+        handle = path.split("/products/", 1)[1].strip("/").split("/")[0].split(".")[0]
+        api_url = f"{base}/products/{handle}.json"
+    elif "/collections/" in path:
+        col = path.split("/collections/", 1)[1].strip("/").split("/")[0]
+        api_url = f"{base}/collections/{col}/products.json?limit={limit}"
+    else:
+        api_url = f"{base}/products.json?limit={limit}"
+
+    res = _fetch_url(api_url, accept="application/json,*/*", timeout=20, max_bytes=2_500_000)
+    if not res["ok"] and res["status"] in (403, 429) and "/products.json" in api_url and "/collections/" not in api_url:
+        alt_url = f"{base}/collections/all/products.json?limit={limit}"
+        alt_res = _fetch_url(alt_url, accept="application/json,*/*", timeout=20, max_bytes=2_500_000)
+        if alt_res["ok"]:
+            res = alt_res
+    if not res["ok"] and res["status"] in (403, 429):
+        # Retry once bypassing ambient HTTP_PROXY if shared proxy IP is rate-limited
+        try:
+            no_px_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _RedirectCounter())
+            req_np = urllib.request.Request(api_url, headers=_default_headers(accept="application/json,*/*"))
+            with no_px_opener.open(req_np, timeout=15) as r_np:
+                raw_np = r_np.read(2_500_000)
+                res = {
+                    "ok": True,
+                    "status": int(getattr(r_np, "status", 200) or 200),
+                    "final_url": str(r_np.geturl() or api_url),
+                    "redirects": 0,
+                    "elapsed_ms": 0,
+                    "content_type": str(r_np.headers.get("Content-Type") or ""),
+                    "text": raw_np.decode("utf-8", errors="replace"),
+                }
+        except Exception:
+            pass
+    if not res["ok"]:
+        err_msg = res.get("error") or f"HTTP {res['status']}"
+        raise RuntimeError(
+            f"Direct Shopify /products.json request to {api_url} returned {err_msg}. "
+            f"Ensure {base} is a public Shopify storefront, or set APIFY_TOKEN for cloud proxy extraction."
+        )
+    final_parsed = urllib.parse.urlparse(res["final_url"])
+    final_base = f"{final_parsed.scheme}://{final_parsed.netloc}"
+    store_domain = final_parsed.netloc.lower().removeprefix("www.")
+    try:
+        payload = json.loads(res["text"])
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Non-JSON response from {api_url}; target may not expose public Shopify /products.json.") from exc
+
+    if isinstance(payload, dict) and isinstance(payload.get("product"), dict):
+        products = [payload["product"]]
+    elif isinstance(payload, dict) and isinstance(payload.get("products"), list):
+        products = payload["products"]
+    else:
+        products = []
+
+    detected_ccy = (target_currency or "USD").upper()
+    cart_res = _fetch_url(f"{final_base}/cart.js", accept="application/json,*/*", timeout=4, max_bytes=30_000)
+    if cart_res["ok"] and cart_res["text"]:
+        try:
+            cart_obj = json.loads(cart_res["text"])
+            if isinstance(cart_obj, dict) and cart_obj.get("currency"):
+                detected_ccy = str(cart_obj["currency"]).upper()
+        except Exception:
+            pass
+
+    return parse_shopify_products_payload(
+        products=products,
+        base_url=final_base,
+        store_domain=store_domain,
+        currency=detected_ccy,
+        include_variants=include_variants,
+        max_products=limit,
+    )
+
+
+def parse_robots_ai_bots(robots_txt: str) -> tuple[dict[str, str], list[str], bool]:
+    """Parse robots.txt for 10 AI crawlers and Sitemap presence."""
+    groups: list[tuple[list[str], list[tuple[str, str]]]] = []
+    cur_agents: list[str] = []
+    cur_rules: list[tuple[str, str]] = []
+    has_sitemap_line = False
+
+    for raw_line in robots_txt.splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line or ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        key = k.strip().lower()
+        val = v.strip()
+        if key == "sitemap" and val:
+            has_sitemap_line = True
+            continue
+        if key == "user-agent":
+            if cur_rules:
+                groups.append((cur_agents, cur_rules))
+                cur_agents = []
+                cur_rules = []
+            cur_agents.append(val.lower())
+        elif key in ("allow", "disallow"):
+            if not cur_agents:
+                cur_agents = ["*"]
+            cur_rules.append((key, val))
+    if cur_agents or cur_rules:
+        groups.append((cur_agents, cur_rules))
+
+    def _eval_rules(rules: list[tuple[str, str]]) -> bool:
+        best_len = -1
+        allowed = True
+        for directive, pattern in rules:
+            p = pattern.strip()
+            if not p:
+                if directive == "disallow" and best_len < 0:
+                    allowed = True
+                continue
+            if p == "/" or "/".startswith(p.rstrip("*")):
+                plen = len(p)
+                if plen > best_len or (plen == best_len and directive == "allow"):
+                    best_len = plen
+                    allowed = (directive == "allow")
+        return allowed
+
+    wildcard_rules: list[tuple[str, str]] = []
+    bot_specific: dict[str, list[tuple[str, str]]] = {}
+    for agents, rules in groups:
+        if "*" in agents:
+            wildcard_rules.extend(rules)
+        for bot in AI_BOTS:
+            bl = bot.lower()
+            if any(a == bl or bl.startswith(a.rstrip("*")) for a in agents if a != "*"):
+                bot_specific.setdefault(bot, []).extend(rules)
+
+    wildcard_ok = _eval_rules(wildcard_rules) if wildcard_rules else True
+    access: dict[str, str] = {}
+    blocked: list[str] = []
+    for bot in AI_BOTS:
+        if bot in bot_specific:
+            ok = _eval_rules(bot_specific[bot])
+            access[bot] = "allowed_explicit" if ok else "blocked_explicit"
+            if not ok:
+                blocked.append(bot)
+        else:
+            access[bot] = "allowed_wildcard" if wildcard_ok else "blocked_wildcard"
+            if not wildcard_ok:
+                blocked.append(bot)
+    return access, blocked, has_sitemap_line
+
+
+def _extract_jsonld_types(html_text: str) -> tuple[list[str], list[str]]:
+    types: set[str] = set()
+    errors: list[str] = []
+    pattern = _re.compile(r"""<script[^>]+type=["']application/ld\+json["'][^>]*>(.*?)</script>""", _re.IGNORECASE | _re.DOTALL)
+    blocks = pattern.findall(html_text)
+
+    def _walk(node: Any) -> None:
+        if isinstance(node, dict):
+            t = node.get("@type")
+            if isinstance(t, str) and t.strip():
+                types.add(t.strip())
+            elif isinstance(t, list):
+                for item in t:
+                    if isinstance(item, str) and item.strip():
+                        types.add(item.strip())
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    _walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+
+    for idx, raw_block in enumerate(blocks, start=1):
+        cleaned = raw_block.strip()
+        if not cleaned:
+            continue
+        try:
+            obj = json.loads(cleaned)
+            _walk(obj)
+        except Exception as exc:
+            errors.append(f"JSON-LD block #{idx}: {str(exc)[:100]}")
+    return sorted(types), errors
+
+
+def evaluate_ai_seo_geo_signals(
+    requested_url: str,
+    final_url: str,
+    domain: str,
+    status_code: int,
+    redirect_count: int,
+    response_time_ms: int,
+    html_text: str,
+    has_robots_txt: bool,
+    robots_txt: str,
+    has_llms_txt: bool,
+    has_llms_full_txt: bool,
+    has_sitemap_xml: bool,
+    check_ai_bots: bool = True,
+) -> dict[str, Any]:
+    issues: list[dict[str, str]] = []
+
+    title_m = _re.search(r"<title[^>]*>(.*?)</title>", html_text, flags=_re.IGNORECASE | _re.DOTALL)
+    title_txt = _re.sub(r"\s+", " ", _html.unescape(title_m.group(1))).strip() if title_m else ""
+
+    desc_m = _re.search(
+        r"""<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']""",
+        html_text,
+        flags=_re.IGNORECASE,
+    ) or _re.search(
+        r"""<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']""",
+        html_text,
+        flags=_re.IGNORECASE,
+    )
+    desc_txt = _html.unescape(desc_m.group(1)).strip() if desc_m else ""
+
+    has_canonical = bool(_re.search(r"""<link[^>]+rel=["'][^"']*canonical[^"']*["']""", html_text, flags=_re.IGNORECASE))
+    has_og = bool(_re.search(r"""<meta[^>]+property=["']og:(?:title|description)["']""", html_text, flags=_re.IGNORECASE))
+    robots_meta_m = _re.search(r"""<meta[^>]+name=["']robots["'][^>]+content=["']([^"']*)["']""", html_text, flags=_re.IGNORECASE)
+    has_noindex = bool(robots_meta_m and "noindex" in robots_meta_m.group(1).lower())
+
+    h1_matches = _re.findall(r"<h1\b[^>]*>(.*?)</h1>", html_text, flags=_re.IGNORECASE | _re.DOTALL)
+    h23_matches = _re.findall(r"<h[23]\b[^>]*>(.*?)</h[23]>", html_text, flags=_re.IGNORECASE | _re.DOTALL)
+    qa_headings = 0
+    for raw_h in h23_matches:
+        ht = _re.sub(r"<[^>]+>", " ", _html.unescape(raw_h)).strip()
+        if "?" in ht or _re.match(r"^(what|how|why|when|where|who|which|can|does|is|are|should)\b", ht, _re.IGNORECASE):
+            qa_headings += 1
+
+    schema_types, schema_errors = _extract_jsonld_types(html_text)
+
+    if check_ai_bots and has_robots_txt:
+        ai_access, blocked_bots, robots_has_sitemap = parse_robots_ai_bots(robots_txt)
+        has_sitemap_xml = has_sitemap_xml or robots_has_sitemap
+    elif check_ai_bots:
+        ai_access = {b: "no_robots_txt" for b in AI_BOTS}
+        blocked_bots = []
+    else:
+        ai_access = {b: "unchecked" for b in AI_BOTS}
+        blocked_bots = []
+    allowed_count = len(AI_BOTS) - len(blocked_bots)
+
+    seo_score = 0
+    if 200 <= status_code < 300 and not has_noindex:
+        seo_score += 25
+    else:
+        issues.append({
+            "severity": "critical",
+            "category": "SEO",
+            "code": "NON_INDEXABLE_OR_HTTP_ERROR",
+            "message": f"Page returned HTTP {status_code} or carries a noindex directive.",
+            "fix": "Ensure the target page returns HTTP 200 without meta robots noindex.",
+        })
+    if 10 <= len(title_txt) <= 75:
+        seo_score += 20
+    elif title_txt:
+        seo_score += 12
+    else:
+        issues.append({
+            "severity": "critical",
+            "category": "SEO",
+            "code": "MISSING_TITLE",
+            "message": "Missing <title> element.",
+            "fix": "Add a concise 30-65 character <title> tag describing primary entity and value proposition.",
+        })
+    if len(desc_txt) >= 50:
+        seo_score += 20
+    elif desc_txt:
+        seo_score += 10
+    else:
+        issues.append({
+            "severity": "warning",
+            "category": "SEO",
+            "code": "MISSING_META_DESCRIPTION",
+            "message": "Missing meta description tag.",
+            "fix": "Add a 120-160 character <meta name='description'> summary for search & AI snippet grounding.",
+        })
+    if len(h1_matches) >= 1:
+        seo_score += 15
+    else:
+        issues.append({
+            "severity": "warning",
+            "category": "SEO",
+            "code": "MISSING_H1",
+            "message": "No <h1> heading detected in initial HTML response.",
+            "fix": "Render a clear primary <h1> heading in server-rendered HTML.",
+        })
+    if has_canonical:
+        seo_score += 10
+    if has_og:
+        seo_score += 5
+    if has_sitemap_xml:
+        seo_score += 5
+
+    geo_score = 0
+    bot_pts = int(round(35.0 * (allowed_count / max(1, len(AI_BOTS)))))
+    geo_score += bot_pts
+    if blocked_bots:
+        issues.append({
+            "severity": "warning" if len(blocked_bots) < 5 else "critical",
+            "category": "GEO",
+            "code": "AI_CRAWLERS_BLOCKED",
+            "message": f"robots.txt blocks {len(blocked_bots)} AI crawler(s): {', '.join(blocked_bots[:6])}.",
+            "fix": "Allow search/assistant citation bots (OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot) in robots.txt.",
+        })
+    if has_llms_txt:
+        geo_score += 25
+        if has_llms_full_txt:
+            geo_score = min(100, geo_score + 5)
+    else:
+        issues.append({
+            "severity": "opportunity",
+            "category": "GEO",
+            "code": "MISSING_LLMS_TXT",
+            "message": "No /llms.txt index detected at domain root.",
+            "fix": "Publish a concise Markdown /llms.txt summarizing canonical docs, pricing, and API/product pages for LLM agents.",
+        })
+    if schema_types and not schema_errors:
+        geo_score += 25
+    elif schema_types:
+        geo_score += 15
+    else:
+        issues.append({
+            "severity": "warning",
+            "category": "GEO",
+            "code": "MISSING_JSONLD_SCHEMA",
+            "message": "No Schema.org application/ld+json structured data detected.",
+            "fix": "Embed Organization, WebSite, Product, or FAQPage JSON-LD so AI answer engines verify entity facts.",
+        })
+    if schema_errors:
+        issues.append({
+            "severity": "warning",
+            "category": "GEO",
+            "code": "INVALID_JSONLD_SYNTAX",
+            "message": "; ".join(schema_errors[:2]),
+            "fix": "Validate all <script type='application/ld+json'> blocks as strict RFC 8259 JSON.",
+        })
+    if qa_headings > 0 or "FAQPage" in schema_types:
+        geo_score += 15
+    else:
+        issues.append({
+            "severity": "opportunity",
+            "category": "GEO",
+            "code": "NO_QA_HEADINGS_OR_FAQ",
+            "message": "No question-style H2/H3 headings or FAQPage schema detected.",
+            "fix": "Add an FAQ section with natural-language question headings matching conversational AI prompts.",
+        })
+
+    seo_score = max(0, min(100, seo_score))
+    geo_score = max(0, min(100, geo_score))
+    overall = int(round(0.55 * geo_score + 0.45 * seo_score))
+    if overall >= 93:
+        grade = "A+"
+    elif overall >= 85:
+        grade = "A"
+    elif overall >= 75:
+        grade = "B"
+    elif overall >= 60:
+        grade = "C"
+    elif overall >= 45:
+        grade = "D"
+    else:
+        grade = "F"
+
+    crit_cnt = sum(1 for i in issues if i["severity"] == "critical")
+    warn_cnt = sum(1 for i in issues if i["severity"] == "warning")
+    opp_cnt = sum(1 for i in issues if i["severity"] == "opportunity")
+
+    return {
+        "url": final_url,
+        "requestedUrl": requested_url,
+        "domain": domain,
+        "statusCode": status_code,
+        "redirectCount": redirect_count,
+        "responseTimeMs": response_time_ms,
+        "title": title_txt,
+        "grade": grade,
+        "overallScore": overall,
+        "geoScore": geo_score,
+        "seoScore": seo_score,
+        "criticalIssuesCount": crit_cnt,
+        "warningIssuesCount": warn_cnt,
+        "opportunityCount": opp_cnt,
+        "hasLlmsTxt": has_llms_txt,
+        "hasLlmsFullTxt": has_llms_full_txt,
+        "hasRobotsTxt": has_robots_txt,
+        "hasSitemapXml": has_sitemap_xml,
+        "allowedAiBotsCount": allowed_count,
+        "blockedAiBots": blocked_bots,
+        "aiCrawlerAccess": ai_access,
+        "schemaTypes": schema_types,
+        "schemaErrors": schema_errors,
+        "issues": issues,
+    }
+
+
+def _looks_like_plain_or_markdown(res: dict[str, Any]) -> bool:
+    if not res.get("ok") or int(res.get("status") or 0) != 200:
+        return False
+    ctype = str(res.get("content_type") or "").lower()
+    txt = str(res.get("text") or "").lstrip()
+    if not txt or len(txt) < 16:
+        return False
+    head_low = txt[:200].lower()
+    if "text/html" in ctype or head_low.startswith("<!doctype html") or head_low.startswith("<html"):
+        return False
+    return True
+
+
+def _direct_audit_ai_seo_geo(
+    url: str,
+    check_llms_txt: bool = True,
+    check_ai_bots: bool = True,
+) -> list[dict[str, Any]]:
+    norm = _normalize_http_url(url)
+    page_res = _fetch_url(norm, accept="text/html,application/xhtml+xml,*/*", timeout=20, max_bytes=900_000)
+    final_url = page_res["final_url"]
+    parsed = urllib.parse.urlparse(final_url)
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    domain = parsed.netloc.lower().removeprefix("www.")
+
+    has_robots = False
+    robots_body = ""
+    if check_ai_bots:
+        r_res = _fetch_url(f"{origin}/robots.txt", accept="text/plain,*/*", timeout=10, max_bytes=200_000)
+        if _looks_like_plain_or_markdown(r_res):
+            has_robots = True
+            robots_body = r_res["text"]
+
+    has_llms = False
+    has_llms_full = False
+    if check_llms_txt:
+        l_res = _fetch_url(f"{origin}/llms.txt", accept="text/plain,text/markdown,*/*", timeout=10, max_bytes=200_000)
+        has_llms = _looks_like_plain_or_markdown(l_res)
+        lf_res = _fetch_url(f"{origin}/llms-full.txt", accept="text/plain,text/markdown,*/*", timeout=8, max_bytes=200_000)
+        has_llms_full = _looks_like_plain_or_markdown(lf_res)
+
+    has_sitemap = "sitemap:" in robots_body.lower()
+    if not has_sitemap:
+        sm_res = _fetch_url(f"{origin}/sitemap.xml", accept="application/xml,text/xml,*/*", timeout=8, max_bytes=30_000)
+        has_sitemap = bool(
+            sm_res["ok"]
+            and sm_res["status"] == 200
+            and ("<urlset" in sm_res["text"].lower() or "<sitemapindex" in sm_res["text"].lower())
+        )
+
+    report = evaluate_ai_seo_geo_signals(
+        requested_url=norm,
+        final_url=final_url,
+        domain=domain,
+        status_code=page_res["status"],
+        redirect_count=page_res["redirects"],
+        response_time_ms=page_res["elapsed_ms"],
+        html_text=page_res["text"],
+        has_robots_txt=has_robots,
+        robots_txt=robots_body,
+        has_llms_txt=has_llms,
+        has_llms_full_txt=has_llms_full,
+        has_sitemap_xml=has_sitemap,
+        check_ai_bots=check_ai_bots,
+    )
+    return [report]
+
+
 def _load_demo(filename: str) -> list[dict[str, Any]]:
     path = ROOT / "examples" / filename
     if path.is_file():
@@ -116,9 +798,8 @@ def call_apify_actor(actor_slug: str, payload: dict[str, Any], token: str | None
     if not api_token:
         store_link = SHOPIFY_STORE_URL if "shopify" in actor_slug else AI_SEO_STORE_URL
         raise RuntimeError(
-            f"APIFY_TOKEN is not set. Pass demo=true (or --demo) for an instant offline preview, "
-            f"try it free in your browser at {store_link}, or copy a free Apify API token "
-            f"($5/mo free credits = ~1,500+ runs/mo, no credit card) at https://console.apify.com/settings/integrations"
+            f"APIFY_TOKEN is not set. Omit APIFY_TOKEN to run direct stdlib mode, pass demo=true (or --demo), "
+            f"or grab a free Apify API token at {store_link}"
         )
     qs = urllib.parse.urlencode({"token": api_token, "clean": "true", "format": "json"})
     url = f"https://api.apify.com/v2/acts/{actor_slug}/run-sync-get-dataset-items?{qs}"
@@ -149,13 +830,21 @@ def monitor_shopify_store(
 ) -> list[dict[str, Any]]:
     if demo:
         return _load_demo("tentree_shopify_sample.json")
-    payload = {
-        "storeUrls": [store_url],
-        "maxProductsPerStore": max(1, min(int(max_products), 250)),
-        "targetCurrency": target_currency.upper(),
-        "includeAllVariants": bool(include_variants),
-    }
-    return call_apify_actor(SHOPIFY_ACTOR, payload, token=token)
+    api_token = (token or os.environ.get("APIFY_TOKEN", "")).strip()
+    if api_token:
+        payload = {
+            "storeUrls": [store_url],
+            "maxProductsPerStore": max(1, min(int(max_products), 250)),
+            "targetCurrency": target_currency.upper(),
+            "includeAllVariants": bool(include_variants),
+        }
+        return call_apify_actor(SHOPIFY_ACTOR, payload, token=api_token)
+    return _direct_shopify_monitor(
+        store_url=store_url,
+        max_products=max_products,
+        target_currency=target_currency,
+        include_variants=include_variants,
+    )
 
 
 def compare_shopify_competitors(
@@ -166,16 +855,28 @@ def compare_shopify_competitors(
     token: str | None = None,
 ) -> dict[str, Any]:
     urls = [u.strip() for u in (store_urls or ["https://tentree.com"]) if u and u.strip()][:5]
+    api_token = (token or os.environ.get("APIFY_TOKEN", "")).strip()
     if demo:
         items = _load_demo("tentree_shopify_sample.json")
-    else:
+    elif api_token:
         payload = {
             "storeUrls": urls,
             "maxProductsPerStore": max(1, min(int(max_products_per_store), 100)),
             "targetCurrency": target_currency.upper(),
             "includeAllVariants": False,
         }
-        items = call_apify_actor(SHOPIFY_ACTOR, payload, token=token, timeout=180)
+        items = call_apify_actor(SHOPIFY_ACTOR, payload, token=api_token, timeout=180)
+    else:
+        items = []
+        for u in urls:
+            items.extend(
+                _direct_shopify_monitor(
+                    store_url=u,
+                    max_products=max(1, min(int(max_products_per_store), 100)),
+                    target_currency=target_currency.upper(),
+                    include_variants=False,
+                )
+            )
 
     by_store: dict[str, list[dict[str, Any]]] = {}
     for it in items:
@@ -210,13 +911,20 @@ def audit_ai_seo_geo(
 ) -> list[dict[str, Any]]:
     if demo:
         return _load_demo("apify_ai_seo_geo_sample.json")
-    payload = {
-        "urls": [url],
-        "maxPages": 1,
-        "checkLlmsTxt": bool(check_llms_txt),
-        "checkRobotsAiBots": bool(check_ai_bots),
-    }
-    return call_apify_actor(AI_SEO_ACTOR, payload, token=token)
+    api_token = (token or os.environ.get("APIFY_TOKEN", "")).strip()
+    if api_token:
+        payload = {
+            "urls": [url],
+            "maxPages": 1,
+            "checkLlmsTxt": bool(check_llms_txt),
+            "checkRobotsAiBots": bool(check_ai_bots),
+        }
+        return call_apify_actor(AI_SEO_ACTOR, payload, token=api_token)
+    return _direct_audit_ai_seo_geo(
+        url=url,
+        check_llms_txt=bool(check_llms_txt),
+        check_ai_bots=bool(check_ai_bots),
+    )
 
 
 def render_shopify_markdown(items: list[dict[str, Any]]) -> str:
@@ -278,8 +986,9 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "name": "monitor_shopify_store",
         "description": (
             "Extract real-time Shopify product prices, compare-at markdowns, discount percentages, "
-            "variant stock availability, SKUs/barcodes, and DISCOUNT_15PCT_PLUS / LOW_STOCK alerts "
-            "via Apify Actor ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor."
+            "variant stock availability, SKUs/barcodes, and DISCOUNT_15PCT_PLUS / LOW_STOCK alerts. "
+            "Runs zero-API-key direct /products.json stdlib mode by default, or scales via Apify Actor "
+            "ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor when APIFY_TOKEN is set."
         ),
         "inputSchema": {
             "type": "object",
@@ -288,7 +997,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "max_products": {"type": "integer", "default": 10, "minimum": 1, "maximum": 250},
                 "target_currency": {"type": "string", "default": "USD"},
                 "include_variants": {"type": "boolean", "default": False},
-                "demo": {"type": "boolean", "default": False, "description": "Return bundled verified sample without APIFY_TOKEN"},
+                "demo": {"type": "boolean", "default": False, "description": "Return bundled verified sample offline"},
             },
             "required": ["store_url"],
         },
@@ -298,7 +1007,8 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "description": (
             "Audit any URL for AI Search / Generative Engine Optimization (GEO), llms.txt presence, "
             "GPTBot/ClaudeBot/PerplexityBot robots.txt permissions, Schema.org JSON-LD validity, "
-            "and technical SEO scores (0-100) via Apify Actor ponderable_zeitgeist/ai-seo-geo-schema-auditor."
+            "and technical SEO scores (0-100). Runs zero-API-key direct stdlib mode by default, "
+            "or multi-page cloud mode via Apify Actor ponderable_zeitgeist/ai-seo-geo-schema-auditor when APIFY_TOKEN is set."
         ),
         "inputSchema": {
             "type": "object",
@@ -306,7 +1016,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "url": {"type": "string", "description": "Target webpage URL to audit (e.g. https://apify.com)"},
                 "check_llms_txt": {"type": "boolean", "default": True},
                 "check_ai_bots": {"type": "boolean", "default": True},
-                "demo": {"type": "boolean", "default": False, "description": "Return bundled verified sample without APIFY_TOKEN"},
+                "demo": {"type": "boolean", "default": False, "description": "Return bundled verified sample offline"},
             },
             "required": ["url"],
         },
@@ -315,7 +1025,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "name": "compare_shopify_competitors",
         "description": (
             "Compare 1 to 5 Shopify competitor storefronts side-by-side (min/avg/max price, max flash-sale discount %, "
-            "in-stock rate %, and price-drop alert flags) in a single normalized currency."
+            "in-stock rate %, and price-drop alert flags). Works keyless via direct /products.json or via Apify cloud batching."
         ),
         "inputSchema": {
             "type": "object",
@@ -323,11 +1033,11 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "store_urls": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "List of 1-5 Shopify competitor URLs (e.g. ['https://tentree.com', 'https://allbirds.com'])",
+                    "description": "List of 1-5 Shopify competitor URLs (e.g. ['https://tentree.com', 'https://gymshark.com'])",
                 },
                 "max_products_per_store": {"type": "integer", "default": 10, "minimum": 1, "maximum": 100},
                 "target_currency": {"type": "string", "default": "USD"},
-                "demo": {"type": "boolean", "default": False, "description": "Return bundled verified sample without APIFY_TOKEN"},
+                "demo": {"type": "boolean", "default": False, "description": "Return bundled verified sample offline"},
             },
             "required": ["store_urls"],
         },
@@ -439,7 +1149,7 @@ def _write_step_summary(md: str) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="shopify-price-ai-seo-mcp",
-        description="Zero-dependency CLI, GitHub Action & MCP Server for Shopify Price Monitoring and AI SEO / GEO Auditing.",
+        description="Zero-dependency, Zero-API-Key CLI, GitHub Action & MCP Server for Shopify Price Monitoring and AI SEO / GEO Auditing.",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd")
@@ -488,11 +1198,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.step_summary:
             _write_step_summary(md)
         print(md if args.format == "markdown" else json.dumps(items, indent=2, ensure_ascii=False))
-        if args.demo:
-            print(
-                f"[Demo Mode] Live cloud Actor: {SHOPIFY_STORE_URL} — Set APIFY_TOKEN (free $5/mo tier = ~1,500+ runs) and omit --demo to monitor any live Shopify store.",
-                file=sys.stderr,
-            )
         return 0
     if args.cmd == "compare":
         report = compare_shopify_competitors(
@@ -505,11 +1210,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.step_summary:
             _write_step_summary(md)
         print(md if args.format == "markdown" else json.dumps(report, indent=2, ensure_ascii=False))
-        if args.demo:
-            print(
-                f"[Demo Mode] Live cloud Actor: {SHOPIFY_STORE_URL} — Set APIFY_TOKEN (free $5/mo tier = ~1,500+ runs) and omit --demo to compare live Shopify competitors.",
-                file=sys.stderr,
-            )
         return 0
     if args.cmd == "seo":
         items = audit_ai_seo_geo(url=args.url, demo=args.demo)
@@ -517,11 +1217,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.step_summary:
             _write_step_summary(md)
         print(md if args.format == "markdown" else json.dumps(items, indent=2, ensure_ascii=False))
-        if args.demo:
-            print(
-                f"[Demo Mode] Live cloud Actor: {AI_SEO_STORE_URL} — Set APIFY_TOKEN (free $5/mo tier = ~1,500+ runs) and omit --demo to audit any live website.",
-                file=sys.stderr,
-            )
         if args.fail_under_geo_score > 0 and items:
             geo = int(items[0].get("geoScore") or items[0].get("overallScore") or 0)
             if geo < args.fail_under_geo_score:

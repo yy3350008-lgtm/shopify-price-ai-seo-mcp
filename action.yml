@@ -14,7 +14,7 @@ inputs:
     description: "Target website URL (for seo) or Shopify store URL (for shopify)"
     required: true
   apify-token:
-    description: "Apify API token (free $5/mo starter tier supports ~1,500+ runs/month; leave empty with demo='true')"
+    description: "Apify API token (free $5/mo starter tier supports ~1,500+ runs/month; optional — omit to run zero-API-key direct stdlib mode, or set APIFY_TOKEN for cloud proxy batching)"
     required: false
     default: ""
   max-products:

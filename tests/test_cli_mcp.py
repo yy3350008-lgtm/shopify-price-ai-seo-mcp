@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -21,6 +22,97 @@ class TestCliAndMcp(unittest.TestCase):
             seo = mod._load_demo("apify_ai_seo_geo_sample.json")
             self.assertEqual(shop[0]["productTitle"], "Nimbus Insulated Rain Jacket")
             self.assertEqual(seo[0]["grade"], "A+")
+
+    def test_direct_shopify_products_parser_and_alerts(self):
+        fake_products = [
+            {
+                "id": 999111,
+                "title": "Merino Trail Hoodie",
+                "handle": "merino-trail-hoodie",
+                "vendor": "AlpineLab",
+                "product_type": "Outerwear",
+                "tags": "merino, sale",
+                "images": [{"src": "https://cdn.shopify.com/hoodie.jpg"}],
+                "variants": [
+                    {"id": 101, "title": "S", "sku": "MTH-S", "barcode": "12345", "price": "140.00", "compare_at_price": "200.00", "available": True},
+                    {"id": 102, "title": "M", "sku": "MTH-M", "barcode": "12346", "price": "140.00", "compare_at_price": "200.00", "available": False},
+                    {"id": 103, "title": "L", "sku": "MTH-L", "barcode": "12347", "price": "150.00", "compare_at_price": "200.00", "available": False},
+                ],
+            }
+        ]
+        rows = mod.parse_shopify_products_payload(fake_products, "https://alpinelab.example", "alpinelab.example", "USD", include_variants=False)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["price"], 140.0)
+        self.assertEqual(rows[0]["compareAtPrice"], 200.0)
+        self.assertEqual(rows[0]["discountPct"], 30.0)
+        self.assertIn("DISCOUNT_30PCT_PLUS", rows[0]["alertFlags"])
+        self.assertIn("LOW_STOCK", rows[0]["alertFlags"])
+        self.assertEqual(rows[0]["availableVariants"], 1)
+        self.assertEqual(rows[0]["totalVariants"], 3)
+
+    def test_direct_robots_jsonld_and_geo_evaluator(self):
+        robots = """
+        User-agent: *
+        Allow: /
+        Sitemap: https://example.com/sitemap.xml
+
+        User-agent: GPTBot
+        Disallow: /
+
+        User-agent: ClaudeBot
+        Allow: /
+        """
+        access, blocked, has_sm = mod.parse_robots_ai_bots(robots)
+        self.assertTrue(has_sm)
+        self.assertEqual(access["GPTBot"], "blocked_explicit")
+        self.assertEqual(access["ClaudeBot"], "allowed_explicit")
+        self.assertEqual(access["PerplexityBot"], "allowed_wildcard")
+        self.assertEqual(blocked, ["GPTBot"])
+
+        sample_html = """<!doctype html>
+        <html><head>
+          <title>Acme AI Cloud — Instant Vector & Agent Platform</title>
+          <meta name="description" content="Acme AI Cloud provides production vector search, MCP tooling, and low-latency RAG pipelines for developer teams.">
+          <link rel="canonical" href="https://example.com/">
+          <meta property="og:title" content="Acme AI Cloud">
+          <script type="application/ld+json">
+            {"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Acme"},{"@type":"FAQPage"}]}
+          </script>
+        </head><body>
+          <h1>Instant Vector & Agent Platform</h1>
+          <h2>How does Acme AI Cloud work?</h2>
+        </body></html>"""
+        rep = mod.evaluate_ai_seo_geo_signals(
+            requested_url="https://example.com",
+            final_url="https://example.com/",
+            domain="example.com",
+            status_code=200,
+            redirect_count=0,
+            response_time_ms=85,
+            html_text=sample_html,
+            has_robots_txt=True,
+            robots_txt=robots,
+            has_llms_txt=True,
+            has_llms_full_txt=False,
+            has_sitemap_xml=True,
+            check_ai_bots=True,
+        )
+        self.assertEqual(rep["seoScore"], 100)
+        self.assertGreaterEqual(rep["geoScore"], 90)
+        self.assertIn("Organization", rep["schemaTypes"])
+        self.assertIn("FAQPage", rep["schemaTypes"])
+
+    def test_auto_switch_direct_vs_apify_token(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("APIFY_TOKEN", None)
+            with patch.object(mod, "_direct_shopify_monitor", return_value=[{"storeDomain": "direct.shop", "price": 19.0, "inStock": True}]) as m_dir:
+                res = mod.monitor_shopify_store("https://direct.shop", demo=False)
+                m_dir.assert_called_once()
+                self.assertEqual(res[0]["storeDomain"], "direct.shop")
+        with patch.object(mod, "call_apify_actor", return_value=[{"storeDomain": "cloud.shop", "price": 29.0, "inStock": True}]) as m_cloud:
+            res_c = mod.monitor_shopify_store("https://cloud.shop", demo=False, token="apify_api_dummy")
+            m_cloud.assert_called_once()
+            self.assertEqual(res_c[0]["storeDomain"], "cloud.shop")
 
     def test_shopify_and_compare_demo_cli(self):
         r = subprocess.run(
@@ -57,7 +149,7 @@ class TestCliAndMcp(unittest.TestCase):
     def test_mcp_jsonrpc_handshake_and_all_3_tools(self):
         init_resp = mod.handle_mcp_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
         self.assertEqual(init_resp["result"]["serverInfo"]["name"], "shopify-price-ai-seo-mcp")
-        self.assertEqual(init_resp["result"]["serverInfo"]["version"], "0.2.1")
+        self.assertEqual(init_resp["result"]["serverInfo"]["version"], "0.3.0")
 
         tools_resp = mod.handle_mcp_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         names = [t["name"] for t in tools_resp["result"]["tools"]]

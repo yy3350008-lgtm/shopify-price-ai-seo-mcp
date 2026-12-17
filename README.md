@@ -5,28 +5,30 @@
 [![Glama MCP](https://img.shields.io/badge/Glama-Live_MCP_Server-00c896)](https://glama.ai/mcp/servers/yy3350008-lgtm/shopify-price-ai-seo-mcp)
 [![Install in Cursor](https://img.shields.io/badge/Cursor-1--Click_Install_MCP-000000?logo=cursor)](https://cursor.com/en/install-mcp?name=shopify-ai-seo&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJnaXQraHR0cHM6Ly9naXRodWIuY29tL3l5MzM1MDAwOC1sZ3RtL3Nob3BpZnktcHJpY2UtYWktc2VvLW1jcCIsIm1jcCJdLCJlbnYiOnsiQVBJRllfVE9LRU4iOiJZT1VSX0ZSRUVfQVBJRllfVE9LRU4ifX0%3D)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-1--Click_Install_MCP-007ACC?logo=visualstudiocode)](https://insiders.vscode.dev/redirect/mcp/install?name=shopify-ai-seo&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22git%2Bhttps%3A//github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp%22%2C%22mcp%22%5D%2C%22env%22%3A%7B%22APIFY_TOKEN%22%3A%22YOUR_FREE_APIFY_TOKEN%22%7D%7D)
-[![Release v0.2.1](https://img.shields.io/badge/Release-v0.2.1_(.whl_%2B_.mcpb)-blue)](https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest)
+[![Release v0.3.0](https://img.shields.io/badge/Release-v0.3.0_(.whl_%2B_.mcpb)-blue)](https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **[English](README.md) · [简体中文 Showcase](README_ZH.md) · [Companion SEC EDGAR & arXiv RAG MCP](https://github.com/yy3350008-lgtm/sec-edgar-arxiv-rag-mcp)**
 
 ![Terminal Demo](assets/terminal-demo.svg)
 
-## 1-Command Zero-Clone Install (No `git clone`, Zero Dependencies)
+## 1-Command Zero-Clone & Zero-API-Key Live Run (`v0.3.0`)
+
+**New in `v0.3.0` — Zero-API-Key Direct Stdlib Mode:** Run **live** against any public Shopify storefront (`/products.json`) and **live** against any website (`/robots.txt`, `/llms.txt`, HTML `application/ld+json` Schema.org) immediately with **zero API keys** and **zero third-party dependencies**. When `APIFY_TOKEN` is set, it automatically upgrades to high-concurrency Apify Cloud Actors with residential proxy rotation and multi-currency FX normalization.
 
 Run immediately via **`uvx`**, **`npx`**, **`pip`**, **1-Click `.mcpb`**, or **in your browser** — zero third-party Python/Node dependencies required:
 
 ```bash
-# 1) uvx — Fastest 1-line run (or prebuilt GitHub Release wheel, <1s, no git needed)
-uvx git+https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp shopify --demo --format markdown
-uvx git+https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp seo --demo --format markdown
-uvx https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest/download/shopify_price_ai_seo_mcp-0.2.1-py3-none-any.whl compare --demo --format markdown
+# 1) Zero-Clone & Zero-API-Key LIVE Run (no token, no git clone, <1s via prebuilt wheel or git)
+uvx https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest/download/shopify_price_ai_seo_mcp-0.3.0-py3-none-any.whl shopify https://tentree.com --max-products 5 --format markdown
+uvx https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest/download/shopify_price_ai_seo_mcp-0.3.0-py3-none-any.whl seo https://apify.com --format markdown
+uvx git+https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp compare https://tentree.com https://deathwishcoffee.com --max-products 5 --format markdown
 
 # 2) npx — For Node.js / TypeScript environments (uses system Python 3.10+)
 npx -y github:yy3350008-lgtm/shopify-price-ai-seo-mcp shopify --demo --format markdown
 
 # 3) pip — Global / virtualenv CLI install directly from GitHub Release wheel or git
-pip install https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest/download/shopify_price_ai_seo_mcp-0.2.1-py3-none-any.whl
+pip install https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest/download/shopify_price_ai_seo_mcp-0.3.0-py3-none-any.whl
 # (or: pip install git+https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp)
 shopify-price-ai-seo-mcp shopify --demo --format markdown
 ```
@@ -40,7 +42,7 @@ shopify-price-ai-seo-mcp shopify --demo --format markdown
 
 ## Connect to Claude Desktop, Cursor, Windsurf & VS Code
 
-Grab a free API token (no credit card required) at **[Apify Console → Integrations](https://console.apify.com/settings/integrations)**, then paste either **`uvx`** or **`npx`** into `claude_desktop_config.json`, `.cursor/mcp.json`, or `.vscode/mcp.json`:
+Works **out of the box with zero `env` variables** (direct stdlib mode). Optionally add a free `APIFY_TOKEN` from **[Apify Console → Integrations](https://console.apify.com/settings/integrations)** ($5/mo free starter credit, no card needed) to enable cloud proxy batching & multi-currency FX normalization:
 
 ### Option A — `uvx` Zero-Clone MCP Config (Recommended)
 ```json
@@ -122,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fail CI if GEO score drops below 80
-        uses: yy3350008-lgtm/shopify-price-ai-seo-mcp@v0.2.1
+        uses: yy3350008-lgtm/shopify-price-ai-seo-mcp@v0.3.0
         with:
           mode: seo
           target-url: https://yourdomain.com
@@ -130,7 +132,7 @@ jobs:
           apify-token: ${{ secrets.APIFY_TOKEN }}
 
       - name: Daily Competitor Price Telemetry
-        uses: yy3350008-lgtm/shopify-price-ai-seo-mcp@v0.2.1
+        uses: yy3350008-lgtm/shopify-price-ai-seo-mcp@v0.3.0
         with:
           mode: shopify
           target-url: https://tentree.com

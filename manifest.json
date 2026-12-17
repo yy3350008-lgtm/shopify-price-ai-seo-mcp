@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "shopify-price-ai-seo-mcp",
   "display_name": "Shopify Price Monitor & AI SEO / GEO Auditor",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Monitor live Shopify competitor prices, markdowns & stock, and audit websites for AI Search / GEO (llms.txt, AI bots, Schema.org).",
   "author": {
     "name": "Zayne Yang",
