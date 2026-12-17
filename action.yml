@@ -1,0 +1,71 @@
+name: "Shopify Price Monitor & AI SEO / GEO CI Gate"
+description: "Audit any website for AI Search / GEO (llms.txt, GPTBot/ClaudeBot, Schema.org) or monitor Shopify competitor prices/stock in CI."
+author: "Zayne Yang"
+branding:
+  icon: "trending-up"
+  color: "green"
+
+inputs:
+  mode:
+    description: "Operation mode: 'seo' (AI SEO & GEO audit) or 'shopify' (Shopify price & stock monitor)"
+    required: false
+    default: "seo"
+  target-url:
+    description: "Target website URL (for seo) or Shopify store URL (for shopify)"
+    required: true
+  apify-token:
+    description: "Apify API token (free $5/mo starter tier supports ~1,500+ runs/month; leave empty with demo='true')"
+    required: false
+    default: ""
+  max-products:
+    description: "Max Shopify products to inspect (1-250, used when mode='shopify')"
+    required: false
+    default: "15"
+  currency:
+    description: "Normalized target currency code (used when mode='shopify')"
+    required: false
+    default: "USD"
+  fail-under-geo-score:
+    description: "Fail the CI step if AI GEO readiness score (0-100) falls below this threshold (used when mode='seo')"
+    required: false
+    default: "0"
+  demo:
+    description: "Set to 'true' to run offline verification sample without APIFY_TOKEN"
+    required: false
+    default: "false"
+
+outputs:
+  json-report:
+    description: "Raw JSON telemetry returned by the audit or monitor run"
+    value: ${{ steps.run_check.outputs.json_report }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run Shopify Price Monitor or AI SEO / GEO Audit
+      id: run_check
+      shell: bash
+      env:
+        APIFY_TOKEN: ${{ inputs.apify-token }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_URL: ${{ inputs.target-url }}
+        INPUT_MAX: ${{ inputs.max-products }}
+        INPUT_CUR: ${{ inputs.currency }}
+        INPUT_GATE: ${{ inputs.fail-under-geo-score }}
+        INPUT_DEMO: ${{ inputs.demo }}
+      run: |
+        set -euo pipefail
+        DEMO_FLAG=()
+        if [ "$INPUT_DEMO" = "true" ]; then
+          DEMO_FLAG+=(--demo)
+        fi
+        if [ "$INPUT_MODE" = "shopify" ]; then
+          OUT=$(python3 "${{ github.action_path }}/shopify_seo_mcp.py" shopify "$INPUT_URL" --max-products "$INPUT_MAX" --currency "$INPUT_CUR" --step-summary "${DEMO_FLAG[@]}")
+        else
+          OUT=$(python3 "${{ github.action_path }}/shopify_seo_mcp.py" seo "$INPUT_URL" --fail-under-geo-score "$INPUT_GATE" --step-summary "${DEMO_FLAG[@]}")
+        fi
+        {
+          echo "json_report<<EOF_JSON"
+          echo "$OUT"
+          echo "EOF_JSON"
+        } >> "$GITHUB_OUTPUT"

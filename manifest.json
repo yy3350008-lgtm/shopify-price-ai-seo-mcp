@@ -1,0 +1,55 @@
+{
+  "manifest_version": "0.3",
+  "name": "shopify-price-ai-seo-mcp",
+  "display_name": "Shopify Price Monitor & AI SEO / GEO Auditor",
+  "version": "0.2.0",
+  "description": "Monitor live Shopify competitor prices, markdowns & stock, and audit websites for AI Search / GEO (llms.txt, AI bots, Schema.org).",
+  "author": {
+    "name": "Zayne Yang",
+    "url": "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp.git"
+  },
+  "homepage": "https://apify.com/ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor",
+  "support": "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/issues",
+  "license": "MIT",
+  "server": {
+    "type": "python",
+    "entry_point": "shopify_seo_mcp.py",
+    "mcp_config": {
+      "command": "python",
+      "args": [
+        "${__dirname}/shopify_seo_mcp.py",
+        "mcp"
+      ],
+      "env": {
+        "APIFY_TOKEN": "${user_config.apify_token}"
+      }
+    }
+  },
+  "user_config": {
+    "apify_token": {
+      "type": "string",
+      "title": "Apify API Token",
+      "description": "Free Apify API token ($5/month free credits = ~1,500+ runs/mo, no card needed) from https://console.apify.com/settings/integrations",
+      "sensitive": true,
+      "required": false
+    }
+  },
+  "tools": [
+    {
+      "name": "monitor_shopify_store",
+      "description": "Monitor live Shopify prices, compare-at discounts, stock & SKU alerts."
+    },
+    {
+      "name": "audit_ai_seo_geo",
+      "description": "Audit any URL for AI Search / GEO score, llms.txt, GPTBot/ClaudeBot & Schema.org."
+    },
+    {
+      "name": "compare_shopify_competitors",
+      "description": "Compare 1-5 Shopify competitor storefronts side-by-side in one currency."
+    }
+  ]
+}
