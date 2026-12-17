@@ -8,6 +8,10 @@
 [![Release v0.2.1](https://img.shields.io/badge/Release-v0.2.1_(.whl_%2B_.mcpb)-blue)](https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+**[English](README.md) · [简体中文 Showcase](README_ZH.md) · [Companion SEC EDGAR & arXiv RAG MCP](https://github.com/yy3350008-lgtm/sec-edgar-arxiv-rag-mcp)**
+
+![Terminal Demo](assets/terminal-demo.svg)
+
 ## 1-Command Zero-Clone Install (No `git clone`, Zero Dependencies)
 
 Run immediately via **`uvx`**, **`npx`**, **`pip`**, **1-Click `.mcpb`**, or **in your browser** — zero third-party Python/Node dependencies required:
