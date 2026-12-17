@@ -135,6 +135,7 @@ class TestCliAndMcp(unittest.TestCase):
             capture_output=True, text=True, encoding="utf-8", check=True
         )
         self.assertIn("| tentree.com | 1 | 222.4 USD |", r_cmp.stdout)
+        self.assertIn("https://console.apify.com/actors/ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor/input", r_cmp.stdout)
 
     def test_seo_demo_cli_and_ci_gate(self):
         r = subprocess.run(

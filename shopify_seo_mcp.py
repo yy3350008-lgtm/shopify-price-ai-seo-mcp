@@ -899,7 +899,15 @@ def compare_shopify_competitors(
             "inStockRatePct": round(100.0 * in_stock_cnt / len(prods), 1) if prods else 0.0,
             "alertFlags": alerts,
         })
-    return {"storesCompared": len(summaries), "currency": target_currency.upper(), "storeSummaries": summaries, "items": items}
+    result: dict[str, Any] = {"storesCompared": len(summaries), "currency": target_currency.upper(), "storeSummaries": summaries, "items": items}
+    if not api_token:
+        result["oneClickCloudBatchUrl"] = "https://console.apify.com/actors/ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor/input"
+        result["cloudBatchNote"] = (
+            "Zero-key direct mode ran sequentially. For scheduled price-drop webhooks, 250+ SKUs/store, "
+            "or anti-bot cloud proxies ($5/mo free credit, no card): "
+            "https://console.apify.com/actors/ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor/input"
+        )
+    return result
 
 
 def audit_ai_seo_geo(
@@ -959,6 +967,11 @@ def render_compare_markdown(report: dict[str, Any]) -> str:
         lines.append(
             f"| {s.get('storeDomain', '-')} | {s.get('productsSampled', 0)} | {avg_p} | {rng} | "
             f"-{s.get('maxDiscountPct', 0)}% | {s.get('inStockRatePct', 0)}% | {alerts} |"
+        )
+    if report.get("oneClickCloudBatchUrl"):
+        lines.append("")
+        lines.append(
+            f"*1-Click Cloud Batch & Price-Drop Webhooks ($5/mo free Apify credit, no card):* {report['oneClickCloudBatchUrl']}"
         )
     return "\n".join(lines)
 
