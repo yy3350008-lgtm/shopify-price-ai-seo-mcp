@@ -18,7 +18,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"
+
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 
 SHOPIFY_ACTOR = "ponderable_zeitgeist~ecommerce-shopify-price-stock-monitor"
 AI_SEO_ACTOR = "ponderable_zeitgeist~ai-seo-geo-schema-auditor"

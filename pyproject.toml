@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shopify-price-ai-seo-mcp"
-version = "0.3.1"
+version = "0.3.2"
 description = "Zero-dependency CLI, GitHub Action & MCP Server for Shopify Competitor Price/Stock Monitoring and AI SEO / GEO (llms.txt, GPTBot/ClaudeBot, Schema.org) Auditing."
 readme = "README.md"
 requires-python = ">=3.10"

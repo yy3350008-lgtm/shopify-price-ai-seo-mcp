@@ -150,7 +150,7 @@ class TestCliAndMcp(unittest.TestCase):
     def test_mcp_jsonrpc_handshake_and_all_3_tools(self):
         init_resp = mod.handle_mcp_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
         self.assertEqual(init_resp["result"]["serverInfo"]["name"], "shopify-price-ai-seo-mcp")
-        self.assertEqual(init_resp["result"]["serverInfo"]["version"], "0.3.1")
+        self.assertEqual(init_resp["result"]["serverInfo"]["version"], "0.3.2")
 
         tools_resp = mod.handle_mcp_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         names = [t["name"] for t in tools_resp["result"]["tools"]]
