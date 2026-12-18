@@ -10,7 +10,7 @@ startCommand:
         description: Optional Apify API token for multi-store cloud batch runs (leave empty for instant zero-API-key single-store & GEO direct mode)
   commandFunction: |-
     (config) => ({
-      command: "python",
+      command: "python3",
       args: ["/app/shopify_seo_mcp.py", "mcp"],
       env: config && config.apifyToken ? { APIFY_TOKEN: config.apifyToken } : {}
     })

@@ -802,7 +802,7 @@ def _load_demo(filename: str) -> list[dict[str, Any]]:
 
 
 def call_apify_actor(actor_slug: str, payload: dict[str, Any], token: str | None = None, timeout: int = 120) -> list[dict[str, Any]]:
-    api_token = (token or os.environ.get("APIFY_TOKEN", "")).strip()
+    api_token = (token or (os.environ.get("APIFY_TOKEN") or os.environ.get("APIFY_API_TOKEN") or "")).strip()
     if not api_token:
         store_link = SHOPIFY_STORE_URL if "shopify" in actor_slug else AI_SEO_STORE_URL
         raise RuntimeError(
@@ -838,7 +838,7 @@ def monitor_shopify_store(
 ) -> list[dict[str, Any]]:
     if demo:
         return _load_demo("tentree_shopify_sample.json")
-    api_token = (token or os.environ.get("APIFY_TOKEN", "")).strip()
+    api_token = (token or (os.environ.get("APIFY_TOKEN") or os.environ.get("APIFY_API_TOKEN") or "")).strip()
     if api_token:
         payload = {
             "storeUrls": [store_url],
@@ -863,7 +863,7 @@ def compare_shopify_competitors(
     token: str | None = None,
 ) -> dict[str, Any]:
     urls = [u.strip() for u in (store_urls or ["https://tentree.com"]) if u and u.strip()][:5]
-    api_token = (token or os.environ.get("APIFY_TOKEN", "")).strip()
+    api_token = (token or (os.environ.get("APIFY_TOKEN") or os.environ.get("APIFY_API_TOKEN") or "")).strip()
     if demo:
         items = _load_demo("tentree_shopify_sample.json")
     elif api_token:
@@ -927,7 +927,7 @@ def audit_ai_seo_geo(
 ) -> list[dict[str, Any]]:
     if demo:
         return _load_demo("apify_ai_seo_geo_sample.json")
-    api_token = (token or os.environ.get("APIFY_TOKEN", "")).strip()
+    api_token = (token or (os.environ.get("APIFY_TOKEN") or os.environ.get("APIFY_API_TOKEN") or "")).strip()
     if api_token:
         payload = {
             "urls": [url],
@@ -1204,7 +1204,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    args_in = sys.argv[1:] if argv is None else argv
+    if not args_in:
+        return run_mcp_stdio()
+    args = build_parser().parse_args(args_in)
     if args.cmd == "mcp":
         return run_mcp_stdio()
     if args.cmd == "shopify":

@@ -8,7 +8,10 @@ WORKDIR /app
 COPY pyproject.toml README.md LICENSE shopify_seo_mcp.py ./
 COPY examples ./examples
 
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONIOENCODING=utf-8
+
 RUN useradd --create-home --shell /bin/sh mcpuser && chown -R mcpuser:mcpuser /app
 USER mcpuser
 
-ENTRYPOINT ["python", "/app/shopify_seo_mcp.py", "mcp"]
+ENTRYPOINT ["python3", "/app/shopify_seo_mcp.py", "mcp"]

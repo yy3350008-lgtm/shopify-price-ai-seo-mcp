@@ -12,6 +12,11 @@ import shopify_seo_mcp as mod  # noqa: E402
 
 
 class TestCliAndMcp(unittest.TestCase):
+    def test_zero_arg_defaults_to_mcp_stdio(self):
+        req = json.dumps({"jsonrpc": "2.0", "id": 99, "method": "initialize"}) + "\n"
+        r = subprocess.run([sys.executable, str(ROOT / "shopify_seo_mcp.py")], input=req, capture_output=True, text=True, encoding="utf-8", check=True)
+        self.assertEqual(json.loads(r.stdout.strip())["result"]["serverInfo"]["version"], "0.3.2")
+
     def test_store_urls_have_no_double_prefix(self):
         self.assertEqual(mod.SHOPIFY_STORE_URL, "https://apify.com/ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor")
         self.assertEqual(mod.AI_SEO_STORE_URL, "https://apify.com/ponderable_zeitgeist/ai-seo-geo-schema-auditor")
