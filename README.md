@@ -7,6 +7,8 @@
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-1--Click_Install_MCP-007ACC?logo=visualstudiocode)](https://insiders.vscode.dev/redirect/mcp/install?name=shopify-ai-seo&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22git%2Bhttps%3A//github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp%22%2C%22mcp%22%5D%2C%22env%22%3A%7B%22APIFY_TOKEN%22%3A%22YOUR_FREE_APIFY_TOKEN%22%7D%7D)
 [![Release v0.3.1](https://img.shields.io/badge/Release-v0.3.1_(.whl_%2B_.mcpb)-blue)](https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-yy3350008-lgtm-shopify-price-ai-seo-mcp-0b7fc707/badge.svg)](https://www.tensorblock.co/mcp/servers/github-yy3350008-lgtm-shopify-price-ai-seo-mcp-0b7fc707)
+
 
 **[English](README.md) · [简体中文 Showcase](README_ZH.md) · [Companion SEC EDGAR & arXiv RAG MCP](https://github.com/yy3350008-lgtm/sec-edgar-arxiv-rag-mcp)**
 
