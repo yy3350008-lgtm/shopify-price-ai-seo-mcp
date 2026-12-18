@@ -33,7 +33,7 @@ pip install https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/
 shopify-price-ai-seo-mcp shopify --demo --format markdown
 ```
 
-- **Zero-Install Browser Playground ($5/mo free Apify starter credit = ~1,500+ runs, no card needed):**
+- **Zero-Install Browser Playground ($5/mo free Apify starter credit = ~6,250 Shopify SKU variants or ~1,000 AI SEO/GEO page audits/mo free, no card needed):**
   - **[Run Shopify Competitor Price & Stock Monitor in Browser](https://apify.com/ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor)** (`ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor`)
   - **[Run AI Search (GEO), `llms.txt` & Schema.org Auditor in Browser](https://apify.com/ponderable_zeitgeist/ai-seo-geo-schema-auditor)** (`ponderable_zeitgeist/ai-seo-geo-schema-auditor`)
 - **1-Click Claude Desktop Extension (`.mcpb`):** Download [`shopify-price-ai-seo-mcp.mcpb`](https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest/download/shopify-price-ai-seo-mcp.mcpb) and double-click to install.
