@@ -1,0 +1,18 @@
+{
+  "name": "shopify-price-ai-seo-mcp",
+  "version": "0.3.2",
+  "description": "Zero-API-key MCP server for Shopify competitor SKU price/stock monitoring and AI Search / GEO (llms.txt, GPTBot/ClaudeBot, Schema.org JSON-LD) auditing.",
+  "mcpServers": {
+    "shopify-price-ai-seo": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/releases/latest/download/shopify_price_ai_seo_mcp-0.3.2-py3-none-any.whl",
+        "shopify-price-ai-seo-mcp"
+      ],
+      "env": {
+        "APIFY_TOKEN": "${APIFY_TOKEN}"
+      }
+    }
+  }
+}
