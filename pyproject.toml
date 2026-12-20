@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,13 +8,15 @@ version = "0.3.2"
 description = "Zero-dependency CLI, GitHub Action & MCP Server for Shopify Competitor Price/Stock Monitoring and AI SEO / GEO (llms.txt, GPTBot/ClaudeBot, Schema.org) Auditing."
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
 authors = [{name = "Zayne Yang"}]
 keywords = ["shopify", "price-monitoring", "ai-seo", "geo", "llms-txt", "schema-org", "mcp", "mcp-server", "apify", "github-actions"]
 dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp"
+Repository = "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp"
+Issues = "https://github.com/yy3350008-lgtm/shopify-price-ai-seo-mcp/issues"
 "Shopify Price Monitor Actor" = "https://apify.com/ponderable_zeitgeist/ecommerce-shopify-price-stock-monitor"
 "AI SEO & GEO Auditor Actor" = "https://apify.com/ponderable_zeitgeist/ai-seo-geo-schema-auditor"
 
